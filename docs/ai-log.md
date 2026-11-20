@@ -10,6 +10,7 @@ How AI was used to build Monkey Academy. Orchestrator: Claude Code (Claude Opus 
 | 1C | 2026-11-20 | `checkout` Lambda skeleton + Pulumi (`functions/`, `infra/`) | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-1c-functions-infra.md` | ✅ (verified by orchestrator: build, tsc, 6 tests) | Default `reservedConcurrency=5` may break on new accounts (quota 10); TS version split (functions TS 7, infra TS 5.9 because Pulumi needs <7) |
 | 2A | 2026-11-20 | Stripe Checkout in `checkout` + front wiring | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-2a-checkout-stripe.md` | ✅ (verified jointly: 62 fn tests, 31 web tests) | Stripe timeout 8s×(1 retry) > Lambda timeout 10s — cross-track mismatch (caught in review) |
 | 2B | 2026-11-20 | `stripe-webhook` + Jira + infra for both Lambdas | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-2b-webhook-jira-infra.md` | ✅ (verified: build both bundles, tsc, 62 tests, infra tsc) | Followed plan literally and gave webhook the Stripe secret key it doesn't need; idempotency check can race (eventually-consistent search); Stripe CLI README commands written from memory |
+| 2C | 2026-11-20 | Webhook hardening: DynamoDB idempotency, drop Stripe key, paid-only | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-2c-webhook-hardening.md` | ✅ (verified: 82 tests, both bundles, infra tsc; mock run 18 resources) | Kept webhook timeout 15s although own analysis showed it's tight (orchestrator raised to 20s); unsure whether `stripe trigger` fixture is `paid` |
 
 ## Entries
 
@@ -63,3 +64,10 @@ How AI was used to build Monkey Academy. Orchestrator: Claude Code (Claude Opus 
 ### Orchestrator integration fix (after wave 2)
 - Cross-track bug: A's Stripe client (8 s timeout + 1 retry) vs checkout Lambda timeout 10 s. Fixed: Stripe timeout 5 s, checkout Lambda `timeout: 15`. Re-ran tsc + tests ✅.
 - Lesson for plans: give agents explicit **cross-component budgets** (timeouts, sizes) in the contract, not just shapes.
+
+### #2C — Webhook hardening (subagent)
+- **Model:** general-purpose subagent, Opus 5.5 (inherited). ~119k tokens, 36 tool calls, ~6 min.
+- **Outcome:** ✅ accepted. Orchestrator re-ran build, tsc (both), vitest 82/82; confirmed the webhook no longer reads `STRIPE_SECRET_PARAM` (only checkout does).
+- **Good:** confirmed static `Stripe.webhooks` in stripe@23 types; `complete` sets `expiresAt` with `if_not_exists` (item would otherwise never expire); in-memory fake table with a controllable clock tests stale-lock reclaim at exactly 5 min vs 5 min + 1 ms; proved tsc catches errors with a probe file; kept Pulumi URNs stable.
+- **Wrong / risky:** left the webhook timeout at 15 s even though its own worst-case analysis said that was tight → orchestrator raised it to 20 s. Its mock script had a filter bug (it missed basic-execution attachments in the per-role listing). Mocks `DynamoDBClient.prototype.send`, which relies on SDK internals.
+- **Orchestrator touch-ups:** webhook `timeout: 20`; stale bundle-size comment in `build.mjs`.

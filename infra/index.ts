@@ -1,3 +1,4 @@
+import * as aws from '@pulumi/aws';
 import * as pulumi from '@pulumi/pulumi';
 import { createLambda } from './lambda';
 import { secureParameter } from './secrets';
@@ -62,6 +63,20 @@ const jiraApiToken = secureParameter(
   'Jira API token used for Basic auth by the stripe-webhook Lambda',
 );
 
+// --- Idempotency table for stripe-webhook ---------------------------------------------
+// One item per Stripe event.id: { eventId, status: processing|done, lockedAt, issueKey, expiresAt }.
+// Only the key attribute is declared (DynamoDB is schemaless otherwise). Items expire via TTL
+// 30 days after the claim (Stripe stops retrying after 3 days). No PITR: the data is a
+// short-lived dedupe cache, and the Jira label search rebuilds the guarantee if it's lost.
+const processedEvents = new aws.dynamodb.Table('processed-events', {
+  name: `${prefix}-processed-events`,
+  billingMode: 'PAY_PER_REQUEST',
+  hashKey: 'eventId',
+  attributes: [{ name: 'eventId', type: 'S' }],
+  ttl: { attributeName: 'expiresAt', enabled: true },
+  pointInTimeRecovery: { enabled: false },
+});
+
 // --- checkout Lambda ------------------------------------------------------------------
 const checkout = createLambda('checkout', {
   functionName: `${prefix}-checkout`,
@@ -93,18 +108,28 @@ const stripeWebhook = createLambda('stripe-webhook', {
   functionName: `${prefix}-stripe-webhook`,
   codeDir: '../functions/dist/stripe-webhook',
   environment: {
-    STRIPE_SECRET_PARAM: stripeSecretKey.name,
+    // No Stripe secret key: signature verification needs only the signing secret.
     STRIPE_WEBHOOK_SECRET_PARAM: stripeWebhookSecret.name,
     JIRA_EMAIL_PARAM: jiraEmail.name,
     JIRA_TOKEN_PARAM: jiraApiToken.name,
     JIRA_BASE_URL: jiraBaseUrl,
     JIRA_PROJECT_KEY: jiraProjectKey,
+    PROCESSED_EVENTS_TABLE: processedEvents.name,
     // Omitted when empty (the handler treats a missing var as "no extra labels").
     ...(jiraExtraLabels ? { JIRA_EXTRA_LABELS: jiraExtraLabels } : {}),
   },
-  ssmParameters: [stripeSecretKey, stripeWebhookSecret, jiraEmail, jiraApiToken],
-  // Cold start (4 SSM reads) + Jira search + create, each Jira call capped at 5 s.
-  timeout: 15,
+  ssmParameters: [stripeWebhookSecret, jiraEmail, jiraApiToken],
+  // Item-level access to the idempotency table only (no Scan/Query, no other tables).
+  policyStatements: [
+    {
+      Effect: 'Allow',
+      Action: ['dynamodb:PutItem', 'dynamodb:GetItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
+      Resource: [processedEvents.arn],
+    },
+  ],
+  // Cold start (3 SSM reads) + DynamoDB claim + Jira search + create (each Jira call capped at
+  // 5 s) + DynamoDB complete.
+  timeout: 20, // cold start + DynamoDB + 2 Jira calls (5s each) with headroom
   functionUrl: {},
 });
 
@@ -115,3 +140,5 @@ export const checkoutLogGroup = checkout.logGroup.name;
 export const stripeWebhookUrl = stripeWebhook.url!.functionUrl;
 export const stripeWebhookFunctionName = stripeWebhook.fn.name;
 export const stripeWebhookLogGroup = stripeWebhook.logGroup.name;
+
+export const processedEventsTable = processedEvents.name;

@@ -6,18 +6,26 @@ log group `/aws/lambda/<name>` with 7-day retention, inline `ssm:GetParameter` p
 the exact parameter ARNs it needs, the function (`nodejs22.x`, arm64, ESM bundle), and a public
 Function URL (CORS for `checkout` only; the webhook is server-to-server).
 
+`stripe-webhook` also gets a DynamoDB table `monkey-academy-<stack>-processed-events` (on-demand,
+partition key `eventId`, TTL on `expiresAt`, no PITR) used as its idempotency lock, and an inline
+policy `stripe-webhook-extra` allowing only `dynamodb:PutItem/GetItem/UpdateItem/DeleteItem` on that
+table's ARN. See "Idempotency" below.
+
 Secrets (Stripe key, webhook signing secret, Jira email + API token) live in SSM Parameter Store as
 `SecureString`s under `/monkey-academy/<stack>/…`; Lambda env vars hold only the parameter **names**.
 
 | SSM parameter | Pulumi config key | Read by |
 |---|---|---|
-| `/monkey-academy/<stack>/stripe-secret-key` | `stripeSecretKey` | checkout, stripe-webhook |
+| `/monkey-academy/<stack>/stripe-secret-key` | `stripeSecretKey` | checkout |
 | `/monkey-academy/<stack>/stripe-webhook-secret` | `stripeWebhookSecret` | stripe-webhook |
 | `/monkey-academy/<stack>/jira-email` | `jiraEmail` | stripe-webhook |
 | `/monkey-academy/<stack>/jira-api-token` | `jiraApiToken` | stripe-webhook |
 
-Code: `index.ts` (stack resources + config), `lambda.ts` (`createLambda()`), `secrets.ts`
-(`secureParameter()`: secret config → SSM SecureString).
+The webhook never calls the Stripe API — it only verifies signatures with the signing secret
+(static `Stripe.webhooks.constructEvent`), so it has no access to the Stripe secret key.
+
+Code: `index.ts` (stack resources + config), `lambda.ts` (`createLambda()`, with optional
+`policyStatements` for extra inline IAM), `secrets.ts` (`secureParameter()`: secret config → SSM SecureString).
 
 ## Prerequisites
 - Pulumi CLI (`brew install pulumi/tap/pulumi`), Node 22+
@@ -115,7 +123,36 @@ stripe trigger checkout.session.completed
 
 Expected responses (visible in `stripe listen` output and the Dashboard): `200 {"issueKey":"MONK-…"}`,
 `200 {"duplicate":true,…}` on re-delivery (`stripe events resend evt_...`), `200 {"ignored":true}`
-for other event types, `400` on a bad signature, `500` when Jira fails (Stripe retries).
+for other event types, `200 {"ignored":"not_paid"}` when `payment_status` isn't `paid`, `409` while
+another delivery of the same event is being processed, `400` on a bad signature, `500` when Jira or
+DynamoDB fails (Stripe retries).
+
+> If `stripe trigger checkout.session.completed` returns `ignored: not_paid`, check the session's
+> `payment_status` in the Dashboard — only `paid` sessions create a Jira issue.
+
+## Idempotency
+
+Stripe delivers at least once, so the same `event.id` can arrive several times, even concurrently.
+The webhook takes a per-event lock in the `processed-events` table before touching Jira:
+
+1. **claim** — conditional `PutItem` `{ eventId, status: processing, lockedAt, expiresAt }` that
+   succeeds if the item doesn't exist *or* is a `processing` lock older than 5 minutes (abandoned,
+   e.g. a timed-out invocation). If the condition fails it reads the item:
+   `done` → `200 {"duplicate":true,"issueKey":…}`; still `processing` → `409` (Stripe retries later).
+2. **Jira** — label search for `stripe-<event.id>` (secondary guard), then create the issue if none.
+3. **complete** — `UpdateItem` `status = done, issueKey`.
+4. On a Jira error the lock is **released** (`DeleteItem` if still `processing`) and the webhook
+   returns 500, so Stripe's retry can claim it immediately. If marking `done` fails after the issue
+   was created, the lock stays `processing`, goes stale after 5 minutes, and the retry finds the
+   issue via the label search.
+
+Items expire 30 days after the claim (DynamoDB TTL deletes them lazily, usually within a few days).
+
+```sh
+aws dynamodb get-item --region eu-north-1 \
+  --table-name "$(pulumi stack output processedEventsTable)" \
+  --key '{"eventId":{"S":"evt_..."}}'
+```
 
 Check the signature check rejects forged requests:
 
@@ -131,7 +168,9 @@ aws logs tail "$(pulumi stack output stripeWebhookLogGroup)" --follow --region e
 ```
 
 Log lines are JSON (`level`, `msg`, `eventId`, `issueKey`, …): `webhook.received`, `webhook.bad_signature`,
-`jira.duplicate`, `jira.created`, `jira.error`. No tokens, emails or raw bodies are logged.
+`webhook.not_paid`, `webhook.duplicate` (DynamoDB says done), `webhook.in_progress` (409),
+`jira.duplicate` (label search found the issue), `jira.created`, `jira.error`, `idempotency.error`
+(`op`: `claim` | `complete` | `release`). No tokens, emails or raw bodies are logged.
 
 CloudWatch → Logs Insights → select the `stripe-webhook` log group:
 
@@ -166,6 +205,10 @@ line (status 401) with the query above. Stripe keeps retrying; restore the token
   (Dashboard endpoint vs `stripe listen` have different `whsec_...`).
 - **Jira 400 on create** — the `MONK` project must exist with a `Task` issue type and the Labels field
   on its create screen; the API token's user needs *Create issues* and *Browse projects*.
+- **Webhook returns 409 for a long time** — a `processing` lock is held. It goes stale after 5 minutes;
+  Stripe's next retry re-claims it. To unblock by hand, delete the item (see "Idempotency").
+- **`idempotency.error` with `AccessDeniedException`** — the role's `stripe-webhook-extra` policy or
+  `PROCESSED_EVENTS_TABLE` doesn't match the table; run `pulumi up`.
 - **`Missing required configuration variable`** — set `allowedPriceIds`, `jiraBaseUrl` and all four
   secrets (see First deploy).
 

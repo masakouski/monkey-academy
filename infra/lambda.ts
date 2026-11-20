@@ -12,6 +12,11 @@ export interface LambdaOptions {
   environment?: Record<string, pulumi.Input<string>>;
   /** SSM parameters the function may read via `ssm:GetParameter` (least privilege: exact ARNs). */
   ssmParameters?: aws.ssm.Parameter[];
+  /**
+   * Extra IAM statements for the execution role, attached as one inline policy
+   * `<name>-extra` (only created when non-empty, so existing URNs don't change).
+   */
+  policyStatements?: pulumi.Input<aws.iam.PolicyStatement>[];
   /** `-1` means "no reservation" (uses the shared unreserved pool). */
   reservedConcurrentExecutions?: number;
   memorySize?: number;
@@ -32,7 +37,7 @@ export interface CreatedLambda {
 
 /**
  * One Lambda with everything it needs: execution role, log group with retention,
- * scoped SSM read policy, and (optionally) a public Function URL.
+ * scoped SSM read policy, optional extra inline policy, and (optionally) a public Function URL.
  * Used for both `checkout` and `stripe-webhook`.
  */
 export function createLambda(name: string, opts: LambdaOptions): CreatedLambda {
@@ -74,6 +79,17 @@ export function createLambda(name: string, opts: LambdaOptions): CreatedLambda {
       }),
     });
     dependsOn.push(ssmPolicy);
+  }
+
+  if (opts.policyStatements && opts.policyStatements.length > 0) {
+    const extraPolicy = new aws.iam.RolePolicy(`${name}-extra`, {
+      role: role.id,
+      policy: pulumi.jsonStringify({
+        Version: '2012-10-17',
+        Statement: opts.policyStatements,
+      }),
+    });
+    dependsOn.push(extraPolicy);
   }
 
   // Created before the function so Lambda doesn't auto-create one with infinite retention.

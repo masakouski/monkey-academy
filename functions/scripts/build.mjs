@@ -23,7 +23,7 @@ await Promise.all(
       target: 'node22',
       format: 'esm',
       // Unminified + no sourcemap: stack traces in CloudWatch are readable as-is
-      // (no --enable-source-maps needed). ~1.5 MB raw / a few hundred KB zipped,
+      // (no --enable-source-maps needed). ~2.2–2.4 MB raw / a few hundred KB zipped,
       // mostly @aws-sdk/client-ssm, which we bundle to pin its version rather than
       // relying on whatever SDK the nodejs22.x runtime ships.
       sourcemap: false,

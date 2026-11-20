@@ -1,9 +1,16 @@
+import {
+  ConditionalCheckFailedException,
+  DeleteItemCommand,
+  DynamoDBClient,
+  GetItemCommand,
+  PutItemCommand,
+  UpdateItemCommand,
+} from '@aws-sdk/client-dynamodb';
 import Stripe from 'stripe';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { makeEvent } from '../test-utils.js';
 
 const secrets: Record<string, string> = {
-  '/test/stripe-secret-key': 'sk_test_fake',
   '/test/stripe-webhook-secret': 'whsec_test_fake',
   '/test/jira-email': 'bot@example.com',
   '/test/jira-token': 'jira-t0k3n',
@@ -21,7 +28,11 @@ const { handler } = await import('./index.js');
 
 const WHSEC = secrets['/test/stripe-webhook-secret']!;
 
-function stripeEventPayload(type: string, metadata: Record<string, string> = {}) {
+function stripeEventPayload(
+  type: string,
+  metadata: Record<string, string> = {},
+  paymentStatus: string = 'paid',
+) {
   return JSON.stringify({
     id: 'evt_test_123',
     object: 'event',
@@ -31,7 +42,9 @@ function stripeEventPayload(type: string, metadata: Record<string, string> = {})
     pending_webhooks: 1,
     request: { id: null, idempotency_key: null },
     type,
-    data: { object: { id: 'cs_test_abc', object: 'checkout.session', metadata } },
+    data: {
+      object: { id: 'cs_test_abc', object: 'checkout.session', payment_status: paymentStatus, metadata },
+    },
   });
 }
 
@@ -58,6 +71,16 @@ type FetchMock = MockInstance<typeof fetch>;
 let fetchMock: FetchMock;
 let logs: string[];
 
+// DynamoDB: the handler's module-level DynamoDBClient is stubbed on the prototype.
+// Default: every PutItem claim succeeds, Update/Delete succeed.
+type SendMock = MockInstance<(command: unknown) => Promise<unknown>>;
+let sendMock: SendMock;
+const commandsOf = <T>(ctor: new (...args: never[]) => T): T[] =>
+  sendMock.mock.calls.map((c) => c[0]).filter((c): c is T => c instanceof ctor);
+function ccf() {
+  return new ConditionalCheckFailedException({ message: 'The conditional request failed', $metadata: {} });
+}
+
 function jiraResponses(...responses: Array<{ status: number; body: unknown }>) {
   for (const r of responses) {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(r.body), { status: r.status }));
@@ -69,12 +92,12 @@ function body(res: { body?: string }) {
 }
 
 beforeEach(() => {
-  process.env.STRIPE_SECRET_PARAM = '/test/stripe-secret-key';
   process.env.STRIPE_WEBHOOK_SECRET_PARAM = '/test/stripe-webhook-secret';
   process.env.JIRA_EMAIL_PARAM = '/test/jira-email';
   process.env.JIRA_TOKEN_PARAM = '/test/jira-token';
   process.env.JIRA_BASE_URL = 'https://example.atlassian.net';
   process.env.JIRA_PROJECT_KEY = 'MONK';
+  process.env.PROCESSED_EVENTS_TABLE = 'processed-events-test';
   delete process.env.JIRA_EXTRA_LABELS;
 
   logs = [];
@@ -86,6 +109,8 @@ beforeEach(() => {
   fetchMock.mockImplementation(async () => {
     throw new Error('unexpected fetch');
   });
+  sendMock = vi.spyOn(DynamoDBClient.prototype, 'send') as unknown as SendMock;
+  sendMock.mockImplementation(async () => ({}));
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -104,6 +129,7 @@ describe('stripe-webhook handler', () => {
     expect(body(res)).toEqual({ error: 'invalid_signature' });
     expect(logged('webhook.bad_signature')?.level).toBe('warn');
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(sendMock).not.toHaveBeenCalled();
   });
 
   it('returns 400 when the signature header is missing', async () => {
@@ -131,9 +157,69 @@ describe('stripe-webhook handler', () => {
     expect(body(res)).toEqual({ ignored: true });
     expect(logged('webhook.received')).toMatchObject({ eventId: 'evt_test_123', type: 'customer.created' });
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it('does not create a second issue for a duplicate event', async () => {
+  it('never reads a Stripe secret key (only the webhook signing secret + Jira creds)', async () => {
+    const { getSecret } = await import('../shared/ssm.js');
+    jiraResponses(
+      { status: 200, body: { issues: [] } },
+      { status: 201, body: { id: '1', key: 'MONK-3' } },
+    );
+    await handler(signedRequest(stripeEventPayload('checkout.session.completed', META)));
+    const names = vi.mocked(getSecret).mock.calls.map((c) => c[0]);
+    expect(new Set(names)).toEqual(
+      new Set(['/test/stripe-webhook-secret', '/test/jira-email', '/test/jira-token']),
+    );
+  });
+
+  it.each(['unpaid', 'no_payment_required'])(
+    'ignores a %s checkout session without touching DynamoDB or Jira',
+    async (paymentStatus) => {
+      const res = await handler(
+        signedRequest(stripeEventPayload('checkout.session.completed', META, paymentStatus)),
+      );
+      expect(res.statusCode).toBe(200);
+      expect(body(res)).toEqual({ ignored: 'not_paid' });
+      expect(logged('webhook.not_paid')).toMatchObject({ eventId: 'evt_test_123', paymentStatus });
+      expect(sendMock).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('returns the stored issue key for an event already marked done (no Jira calls)', async () => {
+    sendMock.mockRejectedValueOnce(ccf()).mockResolvedValueOnce({
+      Item: { eventId: { S: 'evt_test_123' }, status: { S: 'done' }, issueKey: { S: 'MONK-5' } },
+    });
+    const res = await handler(signedRequest(stripeEventPayload('checkout.session.completed', META)));
+    expect(res.statusCode).toBe(200);
+    expect(body(res)).toEqual({ duplicate: true, issueKey: 'MONK-5' });
+    expect(commandsOf(PutItemCommand)[0]!.input.Item!.eventId).toEqual({ S: 'evt_test_123' });
+    expect(commandsOf(GetItemCommand)).toHaveLength(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns 409 while another invocation holds the lock', async () => {
+    sendMock.mockRejectedValueOnce(ccf()).mockResolvedValueOnce({
+      Item: { eventId: { S: 'evt_test_123' }, status: { S: 'processing' }, lockedAt: { N: String(Date.now()) } },
+    });
+    const res = await handler(signedRequest(stripeEventPayload('checkout.session.completed', META)));
+    expect(res.statusCode).toBe(409);
+    expect(body(res)).toEqual({ error: 'in_progress' });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(commandsOf(DeleteItemCommand)).toHaveLength(0);
+  });
+
+  it('returns 500 and logs idempotency.error when the claim fails', async () => {
+    sendMock.mockRejectedValueOnce(new Error('AccessDeniedException'));
+    const res = await handler(signedRequest(stripeEventPayload('checkout.session.completed', META)));
+    expect(res.statusCode).toBe(500);
+    expect(body(res)).toEqual({ error: 'internal' });
+    expect(logged('idempotency.error')).toMatchObject({ level: 'error', eventId: 'evt_test_123', op: 'claim' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('marks the lock done when the Jira label search already finds the issue (secondary guard)', async () => {
     jiraResponses({ status: 200, body: { issues: [{ id: '1', key: 'MONK-1' }], isLast: true } });
     const res = await handler(signedRequest(stripeEventPayload('checkout.session.completed', META)));
     expect(res.statusCode).toBe(200);
@@ -141,6 +227,8 @@ describe('stripe-webhook handler', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/rest\/api\/3\/search\/jql$/);
     expect(logged('jira.duplicate')).toMatchObject({ eventId: 'evt_test_123', issueKey: 'MONK-1' });
+    const [update] = commandsOf(UpdateItemCommand);
+    expect(update!.input.ExpressionAttributeValues![':issueKey']).toEqual({ S: 'MONK-1' });
   });
 
   it('creates an issue with summary, labels and ADF description (happy path)', async () => {
@@ -186,6 +274,17 @@ describe('stripe-webhook handler', () => {
     ]);
 
     expect(logged('jira.created')).toMatchObject({ eventId: 'evt_test_123', issueKey: 'MONK-42' });
+
+    // claim → (Jira) → complete, in that order, against the configured table.
+    expect(sendMock.mock.calls.map((c) => c[0]?.constructor)).toEqual([PutItemCommand, UpdateItemCommand]);
+    const [put] = commandsOf(PutItemCommand);
+    expect(put!.input.TableName).toBe('processed-events-test');
+    const [update] = commandsOf(UpdateItemCommand);
+    expect(update!.input.Key).toEqual({ eventId: { S: 'evt_test_123' } });
+    expect(update!.input.ExpressionAttributeValues).toMatchObject({
+      ':done': { S: 'done' },
+      ':issueKey': { S: 'MONK-42' },
+    });
     const allLogs = logs.join('\n');
     expect(allLogs).not.toContain('jira-t0k3n');
     expect(allLogs).not.toContain('bot@example.com');
@@ -214,6 +313,36 @@ describe('stripe-webhook handler', () => {
     expect(body(res)).toEqual({ error: 'internal' });
     expect(logged('jira.error')).toMatchObject({ level: 'error', eventId: 'evt_test_123', status: 500 });
     expect(logs.join('\n')).not.toContain('jira-t0k3n');
+    // Lock released so Stripe's retry can claim it; never marked done.
+    const [del] = commandsOf(DeleteItemCommand);
+    expect(del!.input.Key).toEqual({ eventId: { S: 'evt_test_123' } });
+    expect(commandsOf(UpdateItemCommand)).toHaveLength(0);
+  });
+
+  it('still returns 500 when releasing the lock after a Jira failure also fails', async () => {
+    jiraResponses({ status: 503, body: {} });
+    sendMock
+      .mockResolvedValueOnce({}) // claim
+      .mockRejectedValueOnce(new Error('dynamo down')); // release
+    const res = await handler(signedRequest(stripeEventPayload('checkout.session.completed', META)));
+    expect(res.statusCode).toBe(500);
+    expect(logged('jira.error')).toBeDefined();
+    expect(logged('idempotency.error')).toMatchObject({ op: 'release' });
+  });
+
+  it('returns 500 and logs idempotency.error when marking the lock done fails', async () => {
+    jiraResponses(
+      { status: 200, body: { issues: [] } },
+      { status: 201, body: { id: '1', key: 'MONK-6' } },
+    );
+    sendMock
+      .mockResolvedValueOnce({}) // claim
+      .mockRejectedValueOnce(new Error('throttled')); // complete
+    const res = await handler(signedRequest(stripeEventPayload('checkout.session.completed', META)));
+    expect(res.statusCode).toBe(500);
+    expect(logged('idempotency.error')).toMatchObject({ op: 'complete', issueKey: 'MONK-6' });
+    // Not released: the issue exists, so the retry must go through the Jira label search.
+    expect(commandsOf(DeleteItemCommand)).toHaveLength(0);
   });
 
   it('returns 500 when the Jira search itself fails (e.g. bad token → 401)', async () => {
@@ -221,6 +350,7 @@ describe('stripe-webhook handler', () => {
     const res = await handler(signedRequest(stripeEventPayload('checkout.session.completed', META)));
     expect(res.statusCode).toBe(500);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(commandsOf(DeleteItemCommand)).toHaveLength(1);
   });
 
   it('returns 405 on GET', async () => {
