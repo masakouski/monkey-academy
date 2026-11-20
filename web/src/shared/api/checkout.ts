@@ -40,7 +40,8 @@ export async function startCheckout(
 
   if (!res.ok) {
     const code = (payload as Partial<CheckoutErrorResponse> | null)?.error;
-    throw new CheckoutError((code && MESSAGES[code]) || MESSAGES.internal);
+    // hasOwn: an unexpected code (e.g. 405 `method_not_allowed`, or "toString") falls back to `internal`.
+    throw new CheckoutError(code && Object.hasOwn(MESSAGES, code) ? MESSAGES[code] : MESSAGES.internal);
   }
 
   const url = (payload as Partial<CheckoutResponse> | null)?.url;

@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "files": ["index.ts", "lambda.ts"]
+  "files": ["index.ts", "lambda.ts", "secrets.ts"]
 }

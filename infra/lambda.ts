@@ -33,7 +33,7 @@ export interface CreatedLambda {
 /**
  * One Lambda with everything it needs: execution role, log group with retention,
  * scoped SSM read policy, and (optionally) a public Function URL.
- * Reused for `checkout` now and `stripe-webhook` in wave 2.
+ * Used for both `checkout` and `stripe-webhook`.
  */
 export function createLambda(name: string, opts: LambdaOptions): CreatedLambda {
   const codeDir = path.resolve(opts.codeDir);

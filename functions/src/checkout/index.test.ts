@@ -1,25 +1,177 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeEvent } from '../test-utils.js';
+
+// --- mocks (hoisted above the imports by vitest) ---
+const { mockCreate, mockGetSecret, stripeCtor } = vi.hoisted(() => ({
+  mockCreate: vi.fn(),
+  mockGetSecret: vi.fn(),
+  stripeCtor: vi.fn(),
+}));
+
+vi.mock('stripe', () => ({
+  default: class FakeStripe {
+    checkout = { sessions: { create: mockCreate } };
+    constructor(key: string, config?: unknown) {
+      stripeCtor(key, config);
+    }
+  },
+}));
+
+vi.mock('../shared/ssm.js', () => ({ getSecret: mockGetSecret }));
+
 import { handler } from './index.js';
+import { __resetStripeClient } from './stripe-client.js';
+
+const PRICE = 'price_month_123';
+const ENV = {
+  STRIPE_SECRET_PARAM: '/monkey-academy/dev/stripe-secret-key',
+  ALLOWED_PRICE_IDS: `${PRICE}, price_year_456`,
+  WEB_URL: 'http://localhost:5173/',
+};
+
+const validBody = {
+  priceId: PRICE,
+  answers: { '1': ['capuchin'], '2': ['1-3'], '3': ['biting', 'screaming'], '4': ['tricks'] },
+};
+
+const post = (body: string, isBase64Encoded = false) =>
+  handler(makeEvent('POST', { body, isBase64Encoded }));
+const parse = (res: { body?: string }) => JSON.parse(res.body ?? '');
 
 describe('checkout handler', () => {
+  let errorSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
+    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+    __resetStripeClient();
+    mockGetSecret.mockResolvedValue('sk_test_fake');
+    mockCreate.mockResolvedValue({ id: 'cs_test_1', url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
   });
-  afterEach(() => vi.restoreAllMocks());
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    mockCreate.mockReset();
+    mockGetSecret.mockReset();
+    stripeCtor.mockReset();
+  });
 
   it('returns 405 on GET', async () => {
     const res = await handler(makeEvent('GET'));
     expect(res.statusCode).toBe(405);
     expect(res.headers?.allow).toBe('POST');
-    expect(JSON.parse(res.body ?? '')).toEqual({ error: 'method_not_allowed' });
+    expect(parse(res)).toEqual({ error: 'method_not_allowed' });
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 
-  it('returns 200 { ok: true } on POST', async () => {
-    const res = await handler(makeEvent('POST', { body: '{}' }));
-    expect(res.statusCode).toBe(200);
-    expect(res.headers?.['content-type']).toBe('application/json');
-    expect(JSON.parse(res.body ?? '')).toEqual({ ok: true });
+  it('returns 400 invalid_request on malformed JSON', async () => {
+    const res = await post('{not json');
+    expect(res.statusCode).toBe(400);
+    expect(parse(res)).toEqual({ error: 'invalid_request' });
+    expect(mockCreate).not.toHaveBeenCalled();
   });
+
+  it('returns 400 invalid_request on wrong shape', async () => {
+    const res = await post(JSON.stringify({ priceId: PRICE, answers: { '1': 'capuchin' } }));
+    expect(res.statusCode).toBe(400);
+    expect(parse(res)).toEqual({ error: 'invalid_request' });
+  });
+
+  it('returns 400 invalid_price for a priceId not in the allow-list', async () => {
+    const res = await post(JSON.stringify({ ...validBody, priceId: 'price_evil' }));
+    expect(res.statusCode).toBe(400);
+    expect(parse(res)).toEqual({ error: 'invalid_price' });
+    expect(mockGetSecret).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('creates a subscription session and returns its url (happy path)', async () => {
+    const res = await post(JSON.stringify(validBody));
+
+    expect(res.statusCode).toBe(200);
+    expect(parse(res)).toEqual({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
+    expect(mockGetSecret).toHaveBeenCalledWith(ENV.STRIPE_SECRET_PARAM);
+    expect(stripeCtor).toHaveBeenCalledWith('sk_test_fake', expect.any(Object));
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(mockCreate).toHaveBeenCalledWith({
+      mode: 'subscription',
+      line_items: [{ price: PRICE, quantity: 1 }],
+      success_url: 'http://localhost:5173/success?session_id={CHECKOUT_SESSION_ID}',
+      cancel_url: 'http://localhost:5173/paywall',
+      metadata: { monkey: 'capuchin', age: '1-3', problems: 'biting,screaming', goals: 'tricks' },
+    });
+  });
+
+  it('accepts a base64-encoded body', async () => {
+    const body = Buffer.from(JSON.stringify(validBody), 'utf8').toString('base64');
+    const res = await post(body, true);
+    expect(res.statusCode).toBe(200);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates the Stripe client once per cold start', async () => {
+    await post(JSON.stringify(validBody));
+    await post(JSON.stringify(validBody));
+    expect(mockGetSecret).toHaveBeenCalledTimes(1);
+    expect(stripeCtor).toHaveBeenCalledTimes(1);
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns 500 internal when Stripe throws, without leaking details', async () => {
+    mockCreate.mockRejectedValue(
+      Object.assign(new Error('No such price: price_month_123'), {
+        type: 'StripeInvalidRequestError',
+        code: 'resource_missing',
+        statusCode: 400,
+        requestId: 'req_stripe_1',
+      }),
+    );
+    const res = await post(JSON.stringify(validBody));
+
+    expect(res.statusCode).toBe(500);
+    expect(parse(res)).toEqual({ error: 'internal' });
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    const logged = JSON.parse(String(errorSpy.mock.calls[0]?.[0]));
+    expect(logged).toMatchObject({
+      level: 'error',
+      msg: 'checkout.create_session_failed',
+      errorType: 'StripeInvalidRequestError',
+      errorCode: 'resource_missing',
+      stripeRequestId: 'req_stripe_1',
+    });
+    expect(JSON.stringify(logged)).not.toContain('sk_test_fake');
+  });
+
+  it('returns 500 internal and retries the secret next time when SSM fails', async () => {
+    mockGetSecret.mockRejectedValueOnce(new Error('AccessDenied'));
+    const first = await post(JSON.stringify(validBody));
+    expect(first.statusCode).toBe(500);
+
+    const second = await post(JSON.stringify(validBody));
+    expect(second.statusCode).toBe(200);
+    expect(mockGetSecret).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns 500 internal when Stripe returns a session without url', async () => {
+    mockCreate.mockResolvedValue({ id: 'cs_test_2', url: null });
+    const res = await post(JSON.stringify(validBody));
+    expect(res.statusCode).toBe(500);
+    expect(parse(res)).toEqual({ error: 'internal' });
+  });
+
+  it.each(['STRIPE_SECRET_PARAM', 'ALLOWED_PRICE_IDS', 'WEB_URL'])(
+    'returns 500 internal and logs when %s is missing',
+    async (name) => {
+      vi.stubEnv(name, '');
+      const res = await post(JSON.stringify(validBody));
+      expect(res.statusCode).toBe(500);
+      expect(parse(res)).toEqual({ error: 'internal' });
+      const logged = JSON.parse(String(errorSpy.mock.calls[0]?.[0]));
+      expect(logged).toMatchObject({ msg: 'checkout.config_missing', missing: [name] });
+      expect(mockCreate).not.toHaveBeenCalled();
+    },
+  );
 });

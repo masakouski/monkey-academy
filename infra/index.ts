@@ -1,6 +1,6 @@
-import * as aws from '@pulumi/aws';
 import * as pulumi from '@pulumi/pulumi';
 import { createLambda } from './lambda';
+import { secureParameter } from './secrets';
 
 const config = new pulumi.Config();
 const stack = pulumi.getStack();
@@ -10,20 +10,57 @@ const prefix = `monkey-academy-${stack}`;
 //   pulumi config set --path 'allowedOrigins[1]' https://example.com
 const allowedOrigins = config.getObject<string[]>('allowedOrigins') ?? ['http://localhost:5173'];
 
-// Cap on concurrent executions for the public endpoint. New AWS accounts often have an
-// account-wide limit of 10, and Lambda refuses any reservation that would leave fewer
-// than 10 unreserved — in that case set it to -1 (no reservation).
-const reservedConcurrency = config.getNumber('reservedConcurrency') ?? 5;
+// Optional cap on concurrent executions of the public checkout endpoint. Unset (-1) by
+// default: new AWS accounts often have an account-wide limit of 10, and Lambda refuses any
+// reservation that would leave fewer than 10 unreserved. Opt in on accounts with a higher quota:
+//   pulumi config set reservedConcurrency 5
+const reservedConcurrency = config.getNumber('reservedConcurrency') ?? -1;
 
-// --- Secrets --------------------------------------------------------------------------
-// `pulumi config set --secret stripeSecretKey sk_test_...` → encrypted in Pulumi.dev.yaml
-// and in state; stored in AWS as an SSM SecureString (default aws/ssm KMS key).
-const stripeSecretKey = new aws.ssm.Parameter('stripe-secret-key', {
-  name: `/monkey-academy/${stack}/stripe-secret-key`,
-  type: aws.ssm.ParameterType.SecureString,
-  value: config.requireSecret('stripeSecretKey'),
-  description: 'Stripe secret key (test mode) for the checkout Lambda',
-});
+// Stripe Price IDs the checkout Lambda accepts (anything else → 400 invalid_price).
+//   pulumi config set --path 'allowedPriceIds[0]' price_...
+const allowedPriceIds = config.requireObject<string[]>('allowedPriceIds');
+if (
+  !Array.isArray(allowedPriceIds) ||
+  allowedPriceIds.length === 0 ||
+  !allowedPriceIds.every((id) => typeof id === 'string' && id.startsWith('price_'))
+) {
+  throw new Error('config allowedPriceIds must be a non-empty list of "price_..." IDs');
+}
+
+// Where Stripe Checkout sends the user back (success_url / cancel_url base).
+const webUrl = config.get('webUrl') ?? 'http://localhost:5173';
+
+// Jira Cloud site, e.g. https://your-site.atlassian.net
+const jiraBaseUrl = config.require('jiraBaseUrl');
+const jiraProjectKey = config.get('jiraProjectKey') ?? 'MONK';
+// Extra labels for every created issue, comma-separated (e.g. `demo` in prod).
+const jiraExtraLabels = config.get('jiraExtraLabels') ?? '';
+
+// --- Secrets (SSM SecureString) -------------------------------------------------------
+const stripeSecretKey = secureParameter(
+  config,
+  'stripeSecretKey',
+  'stripe-secret-key',
+  'Stripe secret key (test mode)',
+);
+const stripeWebhookSecret = secureParameter(
+  config,
+  'stripeWebhookSecret',
+  'stripe-webhook-secret',
+  'Stripe webhook signing secret (whsec_...) for the stripe-webhook Lambda',
+);
+const jiraEmail = secureParameter(
+  config,
+  'jiraEmail',
+  'jira-email',
+  'Jira account email used for Basic auth by the stripe-webhook Lambda',
+);
+const jiraApiToken = secureParameter(
+  config,
+  'jiraApiToken',
+  'jira-api-token',
+  'Jira API token used for Basic auth by the stripe-webhook Lambda',
+);
 
 // --- checkout Lambda ------------------------------------------------------------------
 const checkout = createLambda('checkout', {
@@ -32,8 +69,12 @@ const checkout = createLambda('checkout', {
   environment: {
     // Parameter NAME only; the function reads + caches the value at cold start.
     STRIPE_SECRET_PARAM: stripeSecretKey.name,
+    ALLOWED_PRICE_IDS: allowedPriceIds.join(','),
+    WEB_URL: webUrl,
   },
   ssmParameters: [stripeSecretKey],
+  // Must exceed the Stripe client budget (2 × 5s + backoff, functions/src/checkout/stripe-client.ts).
+  timeout: 15,
   reservedConcurrentExecutions: reservedConcurrency,
   functionUrl: {
     cors: {
@@ -45,6 +86,32 @@ const checkout = createLambda('checkout', {
   },
 });
 
+// --- stripe-webhook Lambda ------------------------------------------------------------
+// Server-to-server (Stripe → Lambda): public Function URL, no CORS. Authenticity comes
+// from the Stripe signature check inside the handler, not from the URL.
+const stripeWebhook = createLambda('stripe-webhook', {
+  functionName: `${prefix}-stripe-webhook`,
+  codeDir: '../functions/dist/stripe-webhook',
+  environment: {
+    STRIPE_SECRET_PARAM: stripeSecretKey.name,
+    STRIPE_WEBHOOK_SECRET_PARAM: stripeWebhookSecret.name,
+    JIRA_EMAIL_PARAM: jiraEmail.name,
+    JIRA_TOKEN_PARAM: jiraApiToken.name,
+    JIRA_BASE_URL: jiraBaseUrl,
+    JIRA_PROJECT_KEY: jiraProjectKey,
+    // Omitted when empty (the handler treats a missing var as "no extra labels").
+    ...(jiraExtraLabels ? { JIRA_EXTRA_LABELS: jiraExtraLabels } : {}),
+  },
+  ssmParameters: [stripeSecretKey, stripeWebhookSecret, jiraEmail, jiraApiToken],
+  // Cold start (4 SSM reads) + Jira search + create, each Jira call capped at 5 s.
+  timeout: 15,
+  functionUrl: {},
+});
+
 export const checkoutUrl = checkout.url!.functionUrl;
 export const checkoutFunctionName = checkout.fn.name;
 export const checkoutLogGroup = checkout.logGroup.name;
+
+export const stripeWebhookUrl = stripeWebhook.url!.functionUrl;
+export const stripeWebhookFunctionName = stripeWebhook.fn.name;
+export const stripeWebhookLogGroup = stripeWebhook.logGroup.name;

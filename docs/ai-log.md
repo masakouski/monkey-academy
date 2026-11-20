@@ -8,6 +8,8 @@ How AI was used to build Monkey Academy. Orchestrator: Claude Code (Claude Opus 
 | 1A | 2026-11-20 | Strapi CMS (`cms/`) | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-1a-cms.md` | ✅ (verified: tsc, gitignore, no v4 APIs) | Contract types duplicated in controller; opened admin in user's browser on first `develop`; minor plan deviations (single type has no `findOne`) |
 | 1B | 2026-11-20 | Quiz + paywall (`web/`) | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-1b-web.md` | ✅ (verified: build, lint, 21 tests; live CMS shape == fixture) | Not checked in a real browser; TS 7 + oxlint from scaffold (version drift across packages); extra pinned dep `dotlottie-web` must track `dotlottie-react` |
 | 1C | 2026-11-20 | `checkout` Lambda skeleton + Pulumi (`functions/`, `infra/`) | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-1c-functions-infra.md` | ✅ (verified by orchestrator: build, tsc, 6 tests) | Default `reservedConcurrency=5` may break on new accounts (quota 10); TS version split (functions TS 7, infra TS 5.9 because Pulumi needs <7) |
+| 2A | 2026-11-20 | Stripe Checkout in `checkout` + front wiring | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-2a-checkout-stripe.md` | ✅ (verified jointly: 62 fn tests, 31 web tests) | Stripe timeout 8s×(1 retry) > Lambda timeout 10s — cross-track mismatch (caught in review) |
+| 2B | 2026-11-20 | `stripe-webhook` + Jira + infra for both Lambdas | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-2b-webhook-jira-infra.md` | ✅ (verified: build both bundles, tsc, 62 tests, infra tsc) | Followed plan literally and gave webhook the Stripe secret key it doesn't need; idempotency check can race (eventually-consistent search); Stripe CLI README commands written from memory |
 
 ## Entries
 
@@ -40,3 +42,24 @@ How AI was used to build Monkey Academy. Orchestrator: Claude Code (Claude Opus 
 - **Outcome:** ✅ accepted. Orchestrator re-ran build/lint/vitest (21/21) and an **integration check**: started Strapi, fetched `/api/onboarding` with `Origin: http://localhost:5173` → 200 + correct CORS header; recursive key/type shape of CMS response equals the web fixture.
 - **Good:** proved oxlint actually scans `src` (planted a `debugger;`); self-hosted Lottie WASM instead of runtime CDN fetch; native fieldset/legend radio/checkbox a11y; focus management tested; rejects non-https checkout URLs.
 - **Wrong / risky:** no real-browser check (Lottie fallback path and 375px layout unverified by eye); scope creep beyond plan (extra tests, redirect guards — acceptable); oxlint config lacks exhaustive-deps; adds a version-coupled pin (`@lottiefiles/dotlottie-web@0.83.2`).
+
+### Wave 2 — dispatch notes
+- Orchestrator pre-installed `stripe@23` in `functions/` so the two parallel agents never write the same `package.json`/lockfile.
+- Explicit file ownership in each plan: A = `functions/src/checkout/**` + web checkout; B = `stripe-webhook/**`, `shared/jira.ts`, `build.mjs`, `infra/**`.
+- Prompt wrapper same as wave 1 + "use installed stripe/@pulumi/aws types as source of truth"; B allowed to read Atlassian docs for the Jira search endpoint.
+
+### #2A — Stripe Checkout (subagent)
+- **Model:** general-purpose subagent, Opus 5.5 (inherited). ~90k tokens, 27 tool calls, ~3.5 min.
+- **Outcome:** ✅ reported (51 functions tests incl. B's, 31 web tests). Orchestrator verification deferred until 2B finishes (shared `functions/` tree).
+- **Good:** allow-list checked before SSM/Stripe are touched; logs only Stripe error metadata (no message/PII); caught a prototype-key bug in web error mapping (`{error:"toString"}`); typed params from installed `stripe@23`.
+- **Wrong / risky:** set Stripe client `timeout: 8000, maxNetworkRetries: 1` without checking infra's Lambda timeout (10 s) → worst case ~16 s > 10 s, Lambda would time out instead of returning a clean 500. Agent flagged it itself, but the plan (mine) didn't give a timeout budget — **plan gap**.
+
+### #2B — Webhook + Jira + infra (subagent)
+- **Model:** general-purpose subagent, Opus 5.5 (inherited). ~111k tokens, 38 tool calls, ~6 min.
+- **Outcome:** ✅ accepted. Orchestrator re-ran all packages: functions build (2 bundles), tsc, vitest 62/62; infra tsc; web lint/build/vitest 31/31.
+- **Good:** verified the Jira endpoint from Atlassian's OpenAPI JSON (`/rest/api/3/search` deprecated → `POST /rest/api/3/search/jql`); bounded JQL by project; ADF builder handles empty text nodes; tests sign real Stripe headers with a fake whsec; kept wave-1 Pulumi URN stable for `stripe-secret-key`; mock run: 16 resources, least-privilege SSM ARNs.
+- **Wrong / risky:** webhook reads the Stripe secret key although `Stripe.webhooks.constructEvent` is static (plan's fault, agent flagged it); no `payment_status` check; idempotency via Jira search is eventually consistent → possible duplicate under fast retries; README Stripe CLI commands unverified.
+
+### Orchestrator integration fix (after wave 2)
+- Cross-track bug: A's Stripe client (8 s timeout + 1 retry) vs checkout Lambda timeout 10 s. Fixed: Stripe timeout 5 s, checkout Lambda `timeout: 15`. Re-ran tsc + tests ✅.
+- Lesson for plans: give agents explicit **cross-component budgets** (timeouts, sizes) in the contract, not just shapes.

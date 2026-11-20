@@ -8,8 +8,8 @@
 import { build } from 'esbuild';
 import { rm } from 'node:fs/promises';
 
-// Add 'stripe-webhook' here in wave 2 (src/stripe-webhook/index.ts → dist/stripe-webhook/index.mjs).
-const handlers = ['checkout'];
+// src/<name>/index.ts → dist/<name>/index.mjs
+const handlers = ['checkout', 'stripe-webhook'];
 
 await rm('dist', { recursive: true, force: true });
 
