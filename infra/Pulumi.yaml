@@ -1,0 +1,6 @@
+name: monkey-academy
+description: Monkey Academy — Lambda functions (checkout, stripe-webhook), SSM secrets, Function URLs
+runtime:
+  name: nodejs
+  options:
+    packagemanager: npm

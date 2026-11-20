@@ -1,0 +1,14 @@
+{
+  "collectionName": "components_quiz_options",
+  "info": {
+    "displayName": "Option",
+    "icon": "bulletList",
+    "description": "One answer option of a quiz question"
+  },
+  "options": {},
+  "attributes": {
+    "label": { "type": "string", "required": true },
+    "value": { "type": "uid", "required": true },
+    "emoji": { "type": "string" }
+  }
+}

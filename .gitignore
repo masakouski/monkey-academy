@@ -1,0 +1,29 @@
+# secrets
+.env*
+!.env.example
+
+# private notes
+overview.md
+monkey-academy.md
+
+# deps / build
+node_modules/
+dist/
+build/
+.cache/
+coverage/
+
+# strapi
+cms/.tmp/
+cms/.strapi/
+cms/public/uploads/*
+!cms/public/uploads/.gitkeep
+
+# pulumi
+infra/bin/
+
+# os / editors
+.DS_Store
+.idea/
+.vscode/
+*.log

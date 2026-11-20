@@ -1,0 +1,44 @@
+.wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 7rem;
+  height: 7rem;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  font-size: 3.5rem;
+  animation: pop var(--duration-base) var(--easing) both;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+.title {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.text {
+  max-width: 22rem;
+  color: var(--color-ink-muted);
+}
+
+.link {
+  margin-top: var(--space-4);
+  color: var(--color-primary);
+  font-weight: var(--font-weight-semibold);
+}

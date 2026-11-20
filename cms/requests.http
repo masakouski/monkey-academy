@@ -1,0 +1,23 @@
+### Variables
+@cms = http://localhost:1337
+
+### Custom aggregate endpoint used by the web app (public)
+GET {{cms}}/api/onboarding
+Accept: application/json
+
+### Questions via core REST (published only), options populated, sorted by order
+GET {{cms}}/api/questions?populate=options&sort=order:asc
+Accept: application/json
+
+### Plans via core REST
+GET {{cms}}/api/plans
+Accept: application/json
+
+### Onboarding copy (single type)
+GET {{cms}}/api/onboarding-copy
+Accept: application/json
+
+### CORS preflight from the Vite dev server
+OPTIONS {{cms}}/api/onboarding
+Origin: http://localhost:5173
+Access-Control-Request-Method: GET

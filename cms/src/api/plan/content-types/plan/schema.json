@@ -1,0 +1,20 @@
+{
+  "kind": "collectionType",
+  "collectionName": "plans",
+  "info": {
+    "singularName": "plan",
+    "pluralName": "plans",
+    "displayName": "Plan",
+    "description": "Subscription plan shown on the paywall"
+  },
+  "options": { "draftAndPublish": true },
+  "pluginOptions": {},
+  "attributes": {
+    "name": { "type": "string", "required": true },
+    "priceLabel": { "type": "string", "required": true },
+    "period": { "type": "enumeration", "enum": ["month", "year"], "required": true },
+    "stripePriceId": { "type": "string", "required": true },
+    "highlighted": { "type": "boolean", "default": false },
+    "features": { "type": "json" }
+  }
+}

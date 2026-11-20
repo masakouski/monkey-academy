@@ -1,0 +1,18 @@
+{
+  "kind": "collectionType",
+  "collectionName": "questions",
+  "info": {
+    "singularName": "question",
+    "pluralName": "questions",
+    "displayName": "Question",
+    "description": "Quiz question shown in the onboarding funnel"
+  },
+  "options": { "draftAndPublish": true },
+  "pluginOptions": {},
+  "attributes": {
+    "title": { "type": "string", "required": true },
+    "order": { "type": "integer", "required": true },
+    "kind": { "type": "enumeration", "enum": ["single", "multi"], "required": true, "default": "single" },
+    "options": { "type": "component", "repeatable": true, "component": "quiz.option" }
+  }
+}

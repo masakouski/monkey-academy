@@ -1,0 +1,93 @@
+{
+  "questions": [
+    {
+      "documentId": "fixture-q-species",
+      "title": "Who's enrolling at the academy?",
+      "order": 1,
+      "kind": "single",
+      "options": [
+        { "label": "Capuchin", "value": "capuchin", "emoji": "🐒" },
+        { "label": "Marmoset", "value": "marmoset", "emoji": "🐵" },
+        { "label": "Chimpanzee", "value": "chimpanzee", "emoji": "🙉" }
+      ]
+    },
+    {
+      "documentId": "fixture-q-age",
+      "title": "How old is your monkey?",
+      "order": 2,
+      "kind": "single",
+      "options": [
+        { "label": "Baby — under 1 year", "value": "baby", "emoji": "🍼" },
+        { "label": "Youngster — 1 to 3 years", "value": "young", "emoji": "🧃" },
+        { "label": "Adult — 4 to 10 years", "value": "adult", "emoji": "🌴" },
+        { "label": "Wise elder — over 10", "value": "senior", "emoji": "🧓" }
+      ]
+    },
+    {
+      "documentId": "fixture-q-problems",
+      "title": "What causes chaos at home?",
+      "order": 3,
+      "kind": "multi",
+      "options": [
+        { "label": "Raids the fruit bowl", "value": "steals-food", "emoji": "🍌" },
+        { "label": "Screeches at sunrise", "value": "screeching", "emoji": "📢" },
+        { "label": "Swings on the curtains", "value": "climbs-curtains", "emoji": "🪟" },
+        { "label": "Throws things at guests", "value": "throws-things", "emoji": "🥥" },
+        { "label": "Ignores their name", "value": "ignores-name", "emoji": "🙈" },
+        { "label": "Nibbles fingers", "value": "nibbles", "emoji": "🦷" }
+      ]
+    },
+    {
+      "documentId": "fixture-q-goals",
+      "title": "What should we work on first?",
+      "order": 4,
+      "kind": "multi",
+      "options": [
+        { "label": "Come when called", "value": "recall", "emoji": "📣" },
+        { "label": "Gentle hands", "value": "gentle-hands", "emoji": "🤲" },
+        { "label": "Quiet mornings", "value": "quiet-mornings", "emoji": "🌅" },
+        { "label": "Put toys back", "value": "tidy-up", "emoji": "🧺" },
+        { "label": "Calm around visitors", "value": "calm-visitors", "emoji": "🫖" },
+        { "label": "A party trick or two", "value": "tricks", "emoji": "🎩" }
+      ]
+    }
+  ],
+  "plans": [
+    {
+      "documentId": "fixture-plan-monthly",
+      "name": "Monthly",
+      "priceLabel": "$9.99",
+      "period": "month",
+      "stripePriceId": "price_fixture_monthly",
+      "highlighted": false,
+      "features": [
+        "Personalised daily lessons",
+        "Progress tracker",
+        "Cancel anytime"
+      ]
+    },
+    {
+      "documentId": "fixture-plan-yearly",
+      "name": "Yearly",
+      "priceLabel": "$59.99",
+      "period": "year",
+      "stripePriceId": "price_fixture_yearly",
+      "highlighted": true,
+      "features": [
+        "Everything in Monthly",
+        "Weekly live Q&A with trainers",
+        "Bonus trick library",
+        "Save 50% vs monthly"
+      ]
+    }
+  ],
+  "copy": {
+    "quizTitle": "Let's get to know your monkey",
+    "loadingTitle": "Building a plan for your monkey…",
+    "paywallTitle": "Your monkey's training plan is ready",
+    "paywallSubtitle": "Ten-minute daily lessons shaped around your answers.",
+    "ctaLabel": "Start my plan",
+    "successTitle": "Welcome to Monkey Academy!",
+    "successText": "Your subscription is active. The first lesson is on its way to your inbox — bananas optional."
+  }
+}

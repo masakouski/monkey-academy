@@ -1,0 +1,21 @@
+{
+  "kind": "singleType",
+  "collectionName": "onboarding_copies",
+  "info": {
+    "singularName": "onboarding-copy",
+    "pluralName": "onboarding-copies",
+    "displayName": "Onboarding Copy",
+    "description": "Screen titles and paywall texts"
+  },
+  "options": { "draftAndPublish": true },
+  "pluginOptions": {},
+  "attributes": {
+    "quizTitle": { "type": "string", "required": true },
+    "loadingTitle": { "type": "string", "required": true },
+    "paywallTitle": { "type": "string", "required": true },
+    "paywallSubtitle": { "type": "text", "required": true },
+    "ctaLabel": { "type": "string", "required": true },
+    "successTitle": { "type": "string", "required": true },
+    "successText": { "type": "text", "required": true }
+  }
+}

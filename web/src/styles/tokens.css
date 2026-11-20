@@ -1,0 +1,71 @@
+/* Design tokens — the only place raw colors/sizes live. */
+:root {
+  /* palette: jungle canopy + banana */
+  --color-bg: #fff8ec;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f6efe1;
+  --color-ink: #1f2a24;
+  --color-ink-muted: #5c6a62;
+  --color-border: #e6dccb;
+  --color-primary: #2f7d4f;
+  --color-primary-hover: #276a43;
+  --color-primary-ink: #ffffff;
+  --color-primary-soft: #e3f2e8;
+  --color-accent: #ffc93c;
+  --color-accent-soft: #fff1c7;
+  --color-fur: #8a5a3b;
+  --color-danger: #c2412d;
+  --color-danger-soft: #fde8e4;
+  --color-focus: #1e6fd9;
+
+  /* typography */
+  --font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.5rem;
+  --font-size-2xl: 1.875rem;
+  --font-weight-regular: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 800;
+  --line-height-tight: 1.2;
+  --line-height-body: 1.5;
+
+  /* spacing (4px grid) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+
+  /* radii */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 999px;
+
+  /* elevation */
+  --shadow-card: 0 1px 2px rgb(31 42 36 / 6%), 0 4px 12px rgb(31 42 36 / 6%);
+  --shadow-raised: 0 6px 20px rgb(47 125 79 / 22%);
+
+  /* layout */
+  --layout-max-width: 30rem;
+  --layout-gutter: var(--space-4);
+  --tap-target: 3rem;
+
+  /* motion */
+  --duration-fast: 120ms;
+  --duration-base: 220ms;
+  --easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
+}
