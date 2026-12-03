@@ -1,0 +1,167 @@
+# Monkey Academy
+
+A web onboarding funnel for a fictional monkey-training app: quiz, personalised plan, paywall, Stripe subscription checkout. A paid checkout automatically opens a Jira task for support.
+
+> Live demo: _coming soon_
+
+## What it does
+
+1. **Quiz**: species (capuchin / marmoset / chimpanzee), then age, problems and goals (single- and multi-choice steps).
+2. **"Building your plan"**: a loading screen with a lazily loaded Lottie animation.
+3. **Paywall**: monthly and yearly plans with a summary of the quiz answers.
+4. **Stripe Checkout** (hosted, Test mode, `mode: 'subscription'`), then `/success`.
+5. **Back office**: Stripe sends `checkout.session.completed`, and a webhook Lambda creates a Jira issue in project `MONK` (`New subscriber: <monkey>, goals: <goals>`), at most once per Stripe event.
+
+All quiz questions, plans and paywall copy are managed in Strapi, not hard-coded in the frontend.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser<br/>Vite + React] -- "GET /api/onboarding" --> S[Strapi 5 CMS]
+  B -- "POST { priceId, answers }" --> C[checkout Lambda<br/>Function URL]
+  C -- "create session" --> ST[Stripe Checkout]
+  C -. "{ url }" .-> B
+  B -- redirect --> ST
+  ST -- "success_url (UX only)" --> B
+  ST -- "checkout.session.completed" --> W[stripe-webhook Lambda<br/>Function URL]
+  W -- "conditional put" --> D[(DynamoDB<br/>processed-events)]
+  W -- "search label / create issue" --> J[Jira Cloud]
+  SSM[(SSM Parameter Store<br/>SecureString)] -. "secrets, once per cold start" .-> C
+  SSM -.-> W
+  C -. JSON logs .-> CW[CloudWatch Logs<br/>7-day retention]
+  W -.-> CW
+```
+
+The browser reads all content from one custom Strapi endpoint and POSTs the chosen price plus quiz answers to the `checkout` Lambda. That Lambda checks the price against an allow-list, creates a Stripe Checkout session with the answers as metadata, and returns the hosted URL. **The webhook, not `success_url`, is the source of truth for payment.** `/success` is only a thank-you page. Work happens only after the `stripe-webhook` Lambda has verified Stripe's signature and claimed the event in DynamoDB. Secrets live in SSM. Lambda env vars hold only parameter names. Shared API shapes are in [`docs/contracts.md`](docs/contracts.md).
+
+## Tech stack
+
+| Part | Tools | Folder |
+|---|---|---|
+| CMS | Strapi 5 (TypeScript, Document Service API), SQLite locally | `cms/` |
+| Frontend | Vite, React 19, TypeScript, React Router, Zustand (`persist`), CSS Modules + design tokens, `@lottiefiles/dotlottie-react`, oxlint | `web/` |
+| Backend | AWS Lambda (Node.js 22, arm64, ESM), Stripe SDK, AWS SDK v3 (SSM, DynamoDB), Jira REST v3, esbuild | `functions/` |
+| Infrastructure | Pulumi (TypeScript): Lambda + Function URLs, IAM, DynamoDB, SSM, CloudWatch Logs; region `eu-north-1` | `infra/` |
+| Tests | Vitest (+ Testing Library and jsdom in `web/`) | `functions/`, `web/` |
+
+## Repo layout
+
+```
+cms/        Strapi 5: question / plan / onboarding-copy types, GET /api/onboarding, seed, price guard
+web/        Funnel SPA: features/{quiz,loading,paywall,success}, shared/{api,ui}, styles/tokens.css
+functions/  Lambdas: src/checkout, src/stripe-webhook, src/shared (http, ssm, jira, idempotency, log)
+infra/      Pulumi stack: index.ts (resources), lambda.ts (createLambda), secrets.ts (SSM params)
+docs/       contracts.md (API shapes), deploy-checklist.md, plans/ (subagent plans), ai-log.md
+```
+
+Each folder is an independent npm package (there are no workspaces).
+
+## Run locally
+
+**Prerequisites:** Node.js 22 or 24 LTS, npm.
+
+### CMS (`cms/`)
+
+```sh
+cd cms
+cp .env.example .env        # replace every "tobemodified" with a random value; set SEED=true
+npm install
+npm run develop -- --no-open  # http://localhost:1337/admin, API at /api/onboarding
+```
+
+`SEED=true` creates and publishes the demo questions, plans and copy, but only when the content tables are empty, so restarts don't duplicate anything. The seeded plans use placeholder `price_REPLACE_*` IDs. For a real checkout, put your Stripe Test-mode price IDs into the plans in the admin and publish them. `--no-open` stops Strapi from opening the admin in your browser on first start.
+
+### Web (`web/`)
+
+```sh
+cd web
+cp .env.example .env.local  # optional
+npm install
+npm run dev                 # http://localhost:5173
+```
+
+| Var | Meaning |
+|---|---|
+| `VITE_CONTENT_SOURCE` | `fixture` (default) reads `src/content/onboarding.json`, so no CMS is needed. `cms` reads `${VITE_CMS_URL}/api/onboarding`. |
+| `VITE_CMS_URL` | Strapi base URL, for example `http://localhost:1337` |
+| `VITE_CHECKOUT_URL` | The `checkout` Lambda Function URL. If it's empty, the paywall shows "Checkout not configured." |
+
+`VITE_*` values are bundled into the client and are public. Never put secrets in them. Strapi's CORS allows only `http://localhost:5173`.
+
+Other scripts: `npm run build` (`tsc -b && vite build`), `npm run lint` (oxlint), `npm run preview`.
+
+### Functions (`functions/`)
+
+```sh
+cd functions
+npm install
+npm test             # vitest run
+npm run typecheck    # tsc --noEmit
+npm run build        # esbuild → dist/checkout/index.mjs, dist/stripe-webhook/index.mjs
+```
+
+### Deploy
+
+Deployment needs AWS, Stripe and Jira accounts. See [`infra/README.md`](infra/README.md) (config keys, webhook registration, idempotency, logs, troubleshooting) and [`docs/deploy-checklist.md`](docs/deploy-checklist.md) (the step-by-step first deploy and smoke tests).
+
+## Decisions and trade-offs
+
+**Lambda Function URL instead of API Gateway.** There are two endpoints, no auth layer and no request mapping, so API Gateway would add cost and config without adding value. The Function URL handles CORS itself. The trade-offs are no throttling, WAF or custom domain out of the box. A custom domain can be added later with CloudFront. The public `checkout` can be capped with optional `reservedConcurrency`.
+
+**SSM Parameter Store instead of Secrets Manager.** Standard `SecureString` parameters are free, while Secrets Manager charges per secret per month. No secret here needs automatic rotation. Pulumi writes the secrets from encrypted config, IAM scopes `ssm:GetParameter` to the exact ARNs, and each Lambda reads its secrets once per cold start and caches them. The downside is that a rotated value reaches warm instances only after a cold start.
+
+**Hosted Stripe Checkout instead of an embedded or custom payment form.** Hosted Checkout gives PCI scope, 3DS/SCA, Apple Pay/Google Pay and localisation for free, and it needs only one server call. You give up control of the look and an extra redirect, which can cost some conversion. Embedded Checkout is the next step (see "What I'd do next").
+
+**The webhook is the source of truth, and the signature is checked on the raw body.** Users can close the tab before `success_url` loads, and anyone can open that URL. So only a signed `checkout.session.completed` event counts. The handler base64-decodes the body when needed and passes the unmodified raw body to `Stripe.webhooks.constructEvent`, with no `JSON.parse` beforehand. A bad signature returns 400. The webhook holds only the signing secret, never the Stripe API key.
+
+**DynamoDB conditional-put idempotency instead of a Jira label search alone.** Stripe delivers at least once, sometimes concurrently. Jira search is eventually consistent, so "search, then create" can produce duplicates. A conditional `PutItem` per `event.id` is an atomic lock. A `processing` lock older than 5 minutes (for example, from a timed-out run) can be reclaimed. On a Jira error the lock is released, so Stripe's retry can proceed at once. The label search `stripe-<event.id>` stays as a second guard for the case where the issue was created but marking the lock `done` failed. Items expire through TTL after 30 days.
+
+**Paid sessions only.** A session with `payment_status !== 'paid'` returns `200 { ignored: 'not_paid' }`. A Jira task should mean a paying subscriber, not a pending payment. The cost is that some valid cases are dropped for now (see "Known limitations").
+
+**Zustand (`persist` + selectors) instead of Redux Toolkit.** The state is a small quiz-answers slice plus a selected plan. Zustand covers that in a few lines with no providers or boilerplate. `persist` keeps answers across the Stripe redirect and reloads, and selectors limit re-renders. Redux Toolkit would pay off only with a much bigger shared state.
+
+**Plain `fetch` instead of TanStack Query.** The app makes one read (onboarding content, cached in memory after the first load) and one mutation (create checkout). A small hook with loading, error and retry states covers it without an extra dependency. TanStack Query would be worth it once there are many queries, caching rules or background refetching.
+
+**Contract-first, independent npm packages instead of workspaces.** `docs/contracts.md` fixes the HTTP shapes before any code exists, so the CMS, web and functions could be built in parallel. Separate packages keep each deploy unit's dependencies isolated (for example, `infra/` and `cms/` stay on TypeScript 5.x for Pulumi and Strapi, while `web/` and `functions/` use 7.x). The cost is that the types are mirrored by hand (`web/src/shared/api/types.ts`) instead of being shared.
+
+**Strapi 5 Document Service middleware instead of lifecycle hooks.** Strapi 5 recommends Document Service middlewares over DB lifecycles, which fire per locale and draft/publish row and are easy to get wrong. A middleware registered in `register()` rejects any Plan whose `stripePriceId` doesn't start with `price_`, whether it's created through the admin, REST or the seed.
+
+**Explicit esbuild with `.mjs` output instead of Pulumi `CallbackFunction`.** `CallbackFunction` serialises closures, which hides what actually ships and couples the runtime code to the IaC. Here, `functions/` builds one ESM bundle per handler and Pulumi zips `dist/<name>`. `.mjs` is treated as ESM by Lambda without a `package.json` in the zip. A `createRequire` banner keeps bundled CommonJS dependencies working.
+
+**Build-time content (planned) instead of a hosted Strapi.** Hosting Strapi means a database, a server and admin security for content that changes rarely. The plan is to pull `/api/onboarding` at build time into the same JSON shape that the `fixture` mode already reads, and to deploy the frontend as static files. The cost is that editors need a rebuild to publish changes.
+
+## Known limitations
+
+- `no_payment_required` sessions (for example, 100% coupons or free trials without upfront payment) and async payment methods (`checkout.session.async_payment_succeeded`) don't create a Jira task. Only `paid` is handled.
+- Strapi isn't hosted. It runs locally only, with SQLite.
+- Lambda bundles aren't minified (on purpose, for readable CloudWatch stack traces), so they are about 2 MB each.
+- The Lottie asset `web/public/monkey.lottie` is a placeholder and isn't committed. Until it's added, the loading screen shows a CSS-only fallback animation.
+
+## Testing
+
+| Package | Tests | Covers |
+|---|---|---|
+| `functions/` | **82** in 6 files | Request validation and price allow-list, Stripe session params and metadata limits, HTTP helpers (base64 bodies), the webhook (real Stripe signatures with a test secret, bad and missing signature, ignored and unpaid events, duplicate, in-progress and Jira-failure paths), DynamoDB idempotency against an in-memory fake with a controllable clock (stale-lock reclaim at exactly 5 minutes), the Jira client and ADF builder |
+| `web/` | **31** in 4 files | Quiz store (persist, answers), paywall summary helpers, checkout API client (error mapping, https-only redirect), and a flow integration test through the router |
+
+```sh
+(cd functions && npm test && npm run typecheck)
+(cd web && npm test && npm run lint && npm run build)
+(cd infra && npm run typecheck)
+```
+
+`cms/` has no automated tests. The price guard and CORS were checked by hand.
+
+## How this was built with AI
+
+Claude Code acted as tech lead and orchestrator. It wrote `CLAUDE.md`, the API contracts and one plan per task in [`docs/plans/`](docs/plans/). Each plan went to a subagent that owned a fixed set of files, so several tracks (CMS, web, functions/infra) could run in parallel without conflicts. The orchestrator reviewed every result and re-ran the builds, type checks and tests before accepting it. One example: in review it caught a cross-track bug where the Stripe client's budget (8 s timeout plus 1 retry) was longer than the `checkout` Lambda's 10 s timeout. The fix was a 5 s Stripe timeout and a 15 s Lambda timeout, and from then on the plans include explicit cross-component budgets. Every prompt, model, outcome and AI mistake is recorded in [`docs/ai-log.md`](docs/ai-log.md).
+
+## What I'd do next
+
+- **CI**: GitHub Actions running tests, lint and type checks for every package, plus `pulumi preview` on pull requests.
+- **Frontend deploy**: static hosting (Vercel or Netlify) with build-time content from Strapi, and the prod origin added to CORS.
+- **A/B testing the paywall**: plan order, copy and pricing variants, with conversion tracked per variant.
+- **Embedded Stripe Checkout** to keep users on the page.
+- **Zendesk** (or similar) as the support target next to, or instead of, Jira.
+- **Observability alarms**: CloudWatch alarms on Lambda errors and throttles, plus a metric filter on `jira.error` and `idempotency.error`.
