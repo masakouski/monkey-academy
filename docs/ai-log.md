@@ -11,6 +11,7 @@ How AI was used to build Monkey Academy. Orchestrator: Claude Code (Claude Opus 
 | 2A | 2026-11-20 | Stripe Checkout in `checkout` + front wiring | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-2a-checkout-stripe.md` | ✅ (verified jointly: 62 fn tests, 31 web tests) | Stripe timeout 8s×(1 retry) > Lambda timeout 10s — cross-track mismatch (caught in review) |
 | 2B | 2026-11-20 | `stripe-webhook` + Jira + infra for both Lambdas | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-2b-webhook-jira-infra.md` | ✅ (verified: build both bundles, tsc, 62 tests, infra tsc) | Followed plan literally and gave webhook the Stripe secret key it doesn't need; idempotency check can race (eventually-consistent search); Stripe CLI README commands written from memory |
 | 2C | 2026-11-20 | Webhook hardening: DynamoDB idempotency, drop Stripe key, paid-only | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-2c-webhook-hardening.md` | ✅ (verified: 82 tests, both bundles, infra tsc; mock run 18 resources) | Kept webhook timeout 15s although own analysis showed it's tight (orchestrator raised to 20s); unsure whether `stripe trigger` fixture is `paid` |
+| 3 | 2026-12-09 | First deploy + E2E (user runs account actions, orchestrator verifies) | Orchestrator · Opus 5.5 | User: "next steps on deploy" → `docs/deploy-checklist.md` | ✅ 19 resources; smoke tests; real 4242 checkout → Jira issue; resent event deduped | Gave zsh users commands with inline `#` comments (zsh treats them as args → `pulumi config set` printed help) |
 | 4A | 2026-11-23 | Root README (architecture, run locally, decisions & trade-offs) | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-4a-readme.md` | ✅ after 4 orchestrator corrections | Overstated claims: "change funnel without a deploy" (contradicts build-time content plan), "exact bytes" (it's a UTF-8 string), TS 7 "for all others" (cms is TS 5), S3+CloudFront instead of planned Vercel/Netlify |
 
 ## Entries
@@ -78,3 +79,11 @@ How AI was used to build Monkey Academy. Orchestrator: Claude Code (Claude Opus 
 - **Outcome:** ✅ accepted after edits. Real test counts (82 + 31), every command mapped to a package.json script, privacy grep clean (orchestrator re-ran it).
 - **Good:** honest "could not verify" list; labelled unbuilt things as *planned*; Mermaid diagram covers all 9 components.
 - **Wrong (fixed by orchestrator):** (1) "funnel can be changed without a deploy" contradicts the planned build-time content; (2) claimed the webhook verifies the "exact bytes", but `readBody` returns a UTF-8 string; (3) "others use TS 7.x", but `cms/` is on TS 5; (4) proposed S3 + CloudFront, while the project plans Vercel/Netlify. Pattern: **plausible generalisations that aren't checked against the code**. Docs need the same review rigour as code.
+
+### #3 — First deploy (orchestrator + user)
+- **Model:** Claude Opus 5.5 (orchestrator, no subagent). The user ran every command that creates resources or handles secrets; the orchestrator did read-only checks and verification.
+- **Outcome:** ✅ `pulumi up` (19 resources). Smoke tests: `checkout` 400 on empty body and on a non-allow-listed price, CORS preflight OK, webhook 400 on bad signature. E2E: quiz → paywall → Stripe Checkout (4242) → `/success`; webhook logged `jira.created`, DynamoDB item `done`. `stripe events resend` → `webhook.duplicate` in 80 ms, no second issue.
+- **Good:** registered the webhook with `stripe webhook_endpoints create … | jq -r .secret | pulumi config set --secret …`, so the signing secret never hit the screen or the chat.
+- **Wrong:** inline `#` comments in copy-paste commands broke in zsh (`interactivecomments` is off by default). Fix: no inline comments in commands meant to be pasted.
+- **Caught:** an Atlassian *organization* API key (Admin API) was created instead of a personal API token (`ATATT…`) that Jira REST basic auth needs.
+

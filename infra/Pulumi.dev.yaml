@@ -1,2 +1,15 @@
 config:
   aws:region: eu-north-1
+  monkey-academy:allowedPriceIds:
+    - price_1UkiWY10SXlVtqspfqu3B4iU
+    - price_1UkiWY10SXlVtqsphlrbirAW
+  monkey-academy:stripeSecretKey:
+    secure: AAABABSOEh0iFAG2hsEyC0tMZ1KZ2QrHYd3BGmOqG3FhIdFcxYGvZUhwck9+mC2nST3QLepMKybdbK3UJ3R/PviFhujUi8XOLZDjHGrKdVZBHnLWvGMfxFtQKIUx4hJROSBlvUPYSpuZpXkfE6kzjBF2Gb7npONtmygYgr1OQpR/OFfNb/zrpmJyLw==
+  monkey-academy:jiraEmail:
+    secure: AAABAN2XM9hK+3qoPrSgoEq3Pg9jg3f4RNU8LvsCqE8hneb3z8tzcIoyK5R8BElvF83x
+  monkey-academy:jiraApiToken:
+    secure: AAABANTM/A6Q4Ix4JJpAPrlU3MM0wvYy5Be19BFanmwv1j8egcdHvbVlCVHqgZnykjIQ+Jic0MglXP26kXfiKae6KZpish4mPD2DQVvFK1/tRgd0v0fuAsPeRAjlUha32YDGyI3fLWjv8QppgOwaqjfQbgMm54G8Saz0QO/TWofodCxdhu5KjJz4O28QLHXceMQrbBBO+QYx9gzJ55eHOTWQGGd2T4sSCu8GV0+SjxhX0frdff3ZAAsEDQ7pWg3wgrZWcZhYoq/ytKVkTOtGwivxxhl3j/guMeWGuzvNKOk=
+  monkey-academy:stripeWebhookSecret:
+    secure: AAABAAIiJp3REme9njTrPzceQWPsEgg4hELZN9PZVSJVc6gr+1qhNruBoMEGpTFkBtlyZoGUnrJsbkrZof3SvQYdBbc7Iw==
+  monkey-academy:jiraBaseUrl:
+    secure: AAABAPSI3XSS22MdZh+NuwqTVeXhuA9ADM4prtvGkuk6ZM0lv695Pi/oDHyL2kE6hkVltKY5F2GViugyEBewLg==

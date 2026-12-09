@@ -54,7 +54,7 @@ pulumi config set --secret jiraApiToken                    # https://id.atlassia
 # Required plain config
 pulumi config set --path 'allowedPriceIds[0]' price_...    # monthly plan (Stripe Dashboard, Test mode)
 pulumi config set --path 'allowedPriceIds[1]' price_...    # yearly plan
-pulumi config set jiraBaseUrl https://<your-site>.atlassian.net
+pulumi config set --secret jiraBaseUrl https://<your-site>.atlassian.net
 
 # Optional overrides (defaults shown)
 # pulumi config set webUrl http://localhost:5173           # base for Stripe success_url / cancel_url

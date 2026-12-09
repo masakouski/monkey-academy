@@ -31,8 +31,9 @@ if (
 // Where Stripe Checkout sends the user back (success_url / cancel_url base).
 const webUrl = config.get('webUrl') ?? 'http://localhost:5173';
 
-// Jira Cloud site, e.g. https://your-site.atlassian.net
-const jiraBaseUrl = config.require('jiraBaseUrl');
+// Jira Cloud site, e.g. https://your-site.atlassian.net. Stored as a Pulumi secret so the site
+// name stays out of the public repo (not sensitive at runtime; plain Lambda env var).
+const jiraBaseUrl = config.requireSecret('jiraBaseUrl');
 const jiraProjectKey = config.get('jiraProjectKey') ?? 'MONK';
 // Extra labels for every created issue, comma-separated (e.g. `demo` in prod).
 const jiraExtraLabels = config.get('jiraExtraLabels') ?? '';
