@@ -1,0 +1,159 @@
+{
+  "questions": [
+    {
+      "documentId": "pjo78l8nidqpda1dfyavwwwz",
+      "title": "Who is your monkey?",
+      "order": 1,
+      "kind": "single",
+      "options": [
+        {
+          "label": "Capuchin, the tiny genius",
+          "value": "capuchin",
+          "emoji": "🐒"
+        },
+        {
+          "label": "Marmoset, pocket-sized chaos",
+          "value": "marmoset",
+          "emoji": "🐵"
+        },
+        {
+          "label": "Chimpanzee, the big boss",
+          "value": "chimpanzee",
+          "emoji": "🦍"
+        }
+      ]
+    },
+    {
+      "documentId": "k7jk1bhrkxbns24dp7wv512k",
+      "title": "How old is your monkey?",
+      "order": 2,
+      "kind": "single",
+      "options": [
+        {
+          "label": "Baby (under 1 year)",
+          "value": "baby",
+          "emoji": "🍼"
+        },
+        {
+          "label": "Youngster (1–3 years)",
+          "value": "youngster",
+          "emoji": "🛹"
+        },
+        {
+          "label": "Adult (4–10 years)",
+          "value": "adult",
+          "emoji": "💼"
+        },
+        {
+          "label": "Wise elder (10+ years)",
+          "value": "elder",
+          "emoji": "🧓"
+        }
+      ]
+    },
+    {
+      "documentId": "yapebc47kdahdb0sxfedwxpt",
+      "title": "What drives you bananas?",
+      "order": 3,
+      "kind": "multi",
+      "options": [
+        {
+          "label": "Steals my phone",
+          "value": "phone-theft",
+          "emoji": "📱"
+        },
+        {
+          "label": "Throws food at guests",
+          "value": "food-throwing",
+          "emoji": "🍌"
+        },
+        {
+          "label": "Swings on the curtains",
+          "value": "curtain-swinging",
+          "emoji": "🪟"
+        },
+        {
+          "label": "Screams at 5 a.m.",
+          "value": "early-screaming",
+          "emoji": "⏰"
+        },
+        {
+          "label": "Opens the fridge",
+          "value": "fridge-raids",
+          "emoji": "🧊"
+        }
+      ]
+    },
+    {
+      "documentId": "xm70ev670r6rvtxgbrl7lker",
+      "title": "What should your monkey learn?",
+      "order": 4,
+      "kind": "multi",
+      "options": [
+        {
+          "label": "Use the potty",
+          "value": "potty",
+          "emoji": "🚽"
+        },
+        {
+          "label": "High-five on command",
+          "value": "high-five",
+          "emoji": "✋"
+        },
+        {
+          "label": "Tidy up toys",
+          "value": "tidy-up",
+          "emoji": "🧸"
+        },
+        {
+          "label": "Stay calm with guests",
+          "value": "calm-guests",
+          "emoji": "🧘"
+        },
+        {
+          "label": "Fetch the TV remote",
+          "value": "fetch-remote",
+          "emoji": "📺"
+        }
+      ]
+    }
+  ],
+  "plans": [
+    {
+      "documentId": "nhq670ke7nal1kobn8w9j8go",
+      "name": "Monthly Banana",
+      "priceLabel": "$9.99",
+      "period": "month",
+      "stripePriceId": "price_1UkiWY10SXlVtqspfqu3B4iU",
+      "highlighted": false,
+      "features": [
+        "Personal training plan",
+        "5-minute daily lessons",
+        "Progress tracker"
+      ]
+    },
+    {
+      "documentId": "jxwz8jooh2ltms3z8behcfgm",
+      "name": "Yearly Jungle",
+      "priceLabel": "$59.99",
+      "period": "year",
+      "stripePriceId": "price_1UkiWY10SXlVtqsphlrbirAW",
+      "highlighted": true,
+      "features": [
+        "Everything in Monthly",
+        "Save 50% vs monthly",
+        "Bonus trick library",
+        "Chat with a primate coach"
+      ]
+    }
+  ],
+  "copy": {
+    "quizTitle": "Let's get to know your monkey",
+    "loadingTitle": "Building a plan for your monkey…",
+    "paywallTitle": "Your monkey training plan is ready",
+    "paywallSubtitle": "Short daily lessons tailored to your monkey’s age, habits and goals. Cancel anytime.",
+    "ctaLabel": "Start training",
+    "successTitle": "Welcome to Monkey Academy!",
+    "successText": "Your subscription is active. Check your inbox for the first lesson — and hide the bananas."
+  }
+}

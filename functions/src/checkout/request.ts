@@ -101,6 +101,25 @@ export function buildMetadata(answers: Record<string, string[]>): Record<string,
   return metadata;
 }
 
+const stripSlash = (url: string) => url.replace(/\/+$/, '');
+
+/**
+ * Base URL Stripe sends the user back to. The browser's Origin is used only when it is
+ * allow-listed (the same list as the Function URL CORS), so a caller can't turn
+ * success_url into an open redirect. Anything else falls back to WEB_URL. Pure.
+ */
+export function resolveReturnBase(
+  origin: string | undefined,
+  allowedOrigins: Set<string>,
+  fallback: string,
+): string {
+  if (origin) {
+    const o = stripSlash(origin.trim());
+    for (const allowed of allowedOrigins) if (stripSlash(allowed) === o) return o;
+  }
+  return stripSlash(fallback);
+}
+
 /** Builds the Checkout Session params for a subscription. Pure. */
 export function buildSessionParams(
   req: CheckoutRequest,

@@ -4,6 +4,7 @@ import {
   buildMetadata,
   buildSessionParams,
   parseAllowList,
+  resolveReturnBase,
   truncate,
   validateRequest,
 } from './request.js';
@@ -106,3 +107,29 @@ describe('buildSessionParams', () => {
     });
   });
 });
+
+describe('resolveReturnBase', () => {
+  const allowed = new Set(['http://localhost:5173', 'https://demo.example/']);
+
+  it('returns the origin when it is allow-listed, ignoring trailing slashes', () => {
+    expect(resolveReturnBase('https://demo.example', allowed, 'https://fallback.example/')).toBe(
+      'https://demo.example',
+    );
+  });
+
+  it('needs an exact match: lookalike hosts, other schemes and ports fall back', () => {
+    for (const origin of [
+      'https://demo.example.evil.com',
+      'http://demo.example',
+      'http://localhost:5174',
+      'null',
+    ]) {
+      expect(resolveReturnBase(origin, allowed, 'https://fallback.example/')).toBe('https://fallback.example');
+    }
+  });
+
+  it('falls back when there is no origin', () => {
+    expect(resolveReturnBase(undefined, allowed, 'https://fallback.example')).toBe('https://fallback.example');
+  });
+});
+

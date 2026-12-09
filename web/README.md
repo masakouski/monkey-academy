@@ -19,11 +19,24 @@ npm test                     # vitest run
 
 | Var | Meaning |
 | --- | --- |
-| `VITE_CONTENT_SOURCE` | `fixture` (default) reads `src/content/onboarding.json`; `cms` reads `${VITE_CMS_URL}/api/onboarding` |
+| `VITE_CONTENT_SOURCE` | `fixture` (default) reads `src/content/onboarding.json` (test/dev content); `snapshot` reads `src/content/onboarding.snapshot.json` (published Strapi content, used by the demo); `cms` reads `${VITE_CMS_URL}/api/onboarding` live |
 | `VITE_CMS_URL` | Strapi base URL, e.g. `http://localhost:1337` |
 | `VITE_CHECKOUT_URL` | `checkout` Lambda Function URL. Empty = the paywall shows "Checkout not configured." |
 
 Shapes follow `../docs/contracts.md`; `src/shared/api/types.ts` mirrors it.
+
+## Content snapshot (what the demo ships)
+
+```sh
+npm run content:pull                          # Strapi at http://localhost:1337
+CMS_URL=https://cms.example npm run content:pull
+```
+
+Fetches `/api/onboarding`, validates it (`scripts/content-check.mjs`: required fields, real `price_` IDs and not the seed's `price_REPLACE_*`, at most one highlighted plan) and writes `src/content/onboarding.snapshot.json`. Nothing is written if validation fails. Commit the file; Vercel rebuilds on push. Keep `onboarding.json` as is: the tests depend on it.
+
+## Deploy (Vercel)
+
+`vercel.json` sets the Vite build and an SPA rewrite to `index.html`, so `/success?session_id=…` works after the Stripe redirect. Vercel project: Root Directory `web`, env `VITE_CONTENT_SOURCE=snapshot` and `VITE_CHECKOUT_URL=<checkoutUrl>`. Then add the domain in `infra/`: `allowedOrigins` and `webUrl` (see `infra/README.md`).
 
 ## Structure
 
@@ -39,7 +52,8 @@ src/
     api/          types.ts, onboarding.ts + useOnboarding.ts, checkout.ts
     ui/           Screen, Button, ProgressBar, StatusMessage, usePrefersReducedMotion
   styles/         tokens.css (design tokens), global.css
-  content/        onboarding.json (contract-shaped fixture)
+  content/        onboarding.json (test/dev fixture), onboarding.snapshot.json (pulled from Strapi)
+scripts/          pull-content.mjs (content:pull), content-check.mjs (+ test)
 ```
 
 ## Lottie animation — placeholder

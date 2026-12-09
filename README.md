@@ -84,7 +84,7 @@ npm run dev                 # http://localhost:5173
 
 | Var | Meaning |
 |---|---|
-| `VITE_CONTENT_SOURCE` | `fixture` (default) reads `src/content/onboarding.json`, so no CMS is needed. `cms` reads `${VITE_CMS_URL}/api/onboarding`. |
+| `VITE_CONTENT_SOURCE` | `fixture` (default) reads `src/content/onboarding.json`, the test/dev content, so no CMS is needed. `snapshot` reads `src/content/onboarding.snapshot.json`, the published Strapi content pulled by `npm run content:pull` (the demo uses this). `cms` reads `${VITE_CMS_URL}/api/onboarding` live. |
 | `VITE_CMS_URL` | Strapi base URL, for example `http://localhost:1337` |
 | `VITE_CHECKOUT_URL` | The `checkout` Lambda Function URL. If it's empty, the paywall shows "Checkout not configured." |
 
@@ -130,12 +130,13 @@ Deployment needs AWS, Stripe and Jira accounts. See [`infra/README.md`](infra/RE
 
 **Explicit esbuild with `.mjs` output instead of Pulumi `CallbackFunction`.** `CallbackFunction` serialises closures, which hides what actually ships and couples the runtime code to the IaC. Here, `functions/` builds one ESM bundle per handler and Pulumi zips `dist/<name>`. `.mjs` is treated as ESM by Lambda without a `package.json` in the zip. A `createRequire` banner keeps bundled CommonJS dependencies working.
 
-**Build-time content (planned) instead of a hosted Strapi.** Hosting Strapi means a database, a server and admin security for content that changes rarely. The plan is to pull `/api/onboarding` at build time into the same JSON shape that the `fixture` mode already reads, and to deploy the frontend as static files. The cost is that editors need a rebuild to publish changes.
+**Content snapshot instead of a hosted Strapi.** Hosting Strapi means a database, a server and admin security for content that changes rarely. Instead, `npm run content:pull` (in `web/`) fetches `/api/onboarding` from Strapi, validates it (for example, it refuses the seed's placeholder price IDs) and writes `src/content/onboarding.snapshot.json`. That file is committed, and Vercel builds the static frontend from it. Publishing content means pulling, committing and pushing. The cost is that editors can't publish on their own. With a hosted Strapi, the same script would run in the build, triggered by a Strapi webhook.
 
 ## Known limitations
 
 - `no_payment_required` sessions (for example, 100% coupons or free trials without upfront payment) and async payment methods (`checkout.session.async_payment_succeeded`) don't create a Jira task. Only `paid` is handled.
-- Strapi isn't hosted. It runs locally only, with SQLite.
+- Strapi isn't hosted. It runs locally only, with SQLite, and the demo ships a committed content snapshot.
+- Checkout works only on the production demo domain and `localhost:5173`. Vercel preview deployments get random URLs that aren't in the Function URL's CORS list.
 - Lambda bundles aren't minified (on purpose, for readable CloudWatch stack traces), so they are about 2 MB each.
 - The Lottie asset `web/public/monkey.lottie` is a placeholder and isn't committed. Until it's added, the loading screen shows a CSS-only fallback animation.
 
@@ -143,8 +144,8 @@ Deployment needs AWS, Stripe and Jira accounts. See [`infra/README.md`](infra/RE
 
 | Package | Tests | Covers |
 |---|---|---|
-| `functions/` | **82** in 6 files | Request validation and price allow-list, Stripe session params and metadata limits, HTTP helpers (base64 bodies), the webhook (real Stripe signatures with a test secret, bad and missing signature, ignored and unpaid events, duplicate, in-progress and Jira-failure paths), DynamoDB idempotency against an in-memory fake with a controllable clock (stale-lock reclaim at exactly 5 minutes), the Jira client and ADF builder |
-| `web/` | **31** in 4 files | Quiz store (persist, answers), paywall summary helpers, checkout API client (error mapping, https-only redirect), and a flow integration test through the router |
+| `functions/` | **89** in 6 files | Request validation and price allow-list, return URL per allow-listed origin, Stripe session params and metadata limits, HTTP helpers (base64 bodies), the webhook (real Stripe signatures with a test secret, bad and missing signature, ignored and unpaid events, duplicate, in-progress and Jira-failure paths), DynamoDB idempotency against an in-memory fake with a controllable clock (stale-lock reclaim at exactly 5 minutes), the Jira client and ADF builder |
+| `web/` | **41** in 6 files | Quiz store (persist, answers), paywall summary helpers, content source selection, the content-snapshot validator, checkout API client (error mapping, https-only redirect), and a flow integration test through the router |
 
 ```sh
 (cd functions && npm test && npm run typecheck)
@@ -164,7 +165,7 @@ Claude Code acted as tech lead and orchestrator. It wrote `CLAUDE.md`, the API c
 ## What I'd do next
 
 - **CD**: `pulumi up` on merge to `main`, behind a GitHub environment with required reviewers (needs a separate role that can actually deploy).
-- **Frontend deploy**: static hosting (Vercel or Netlify) with build-time content from Strapi, and the prod origin added to CORS.
+- **Hosted Strapi** (or a headless SaaS CMS) with a publish webhook that rebuilds the demo, so editors can publish without a developer.
 - **A/B testing the paywall**: plan order, copy and pricing variants, with conversion tracked per variant.
 - **Embedded Stripe Checkout** to keep users on the page.
 - **Zendesk** (or similar) as the support target next to, or instead of, Jira.

@@ -105,6 +105,47 @@ describe('checkout handler', () => {
     });
   });
 
+  describe('return URL per origin', () => {
+    const DEMO = 'https://monkey-demo.vercel.app';
+    const postFrom = (origin: string | undefined) =>
+      handler(
+        makeEvent('POST', {
+          body: JSON.stringify(validBody),
+          headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}) },
+        }),
+      );
+    const urls = () => {
+      const p = mockCreate.mock.calls.at(-1)?.[0];
+      return { success: p.success_url, cancel: p.cancel_url };
+    };
+
+    beforeEach(() => vi.stubEnv('ALLOWED_ORIGINS', `http://localhost:5173,${DEMO}`));
+
+    it('sends the user back to an allow-listed origin', async () => {
+      await postFrom(DEMO);
+      expect(urls()).toEqual({
+        success: `${DEMO}/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel: `${DEMO}/paywall`,
+      });
+    });
+
+    it('falls back to WEB_URL for an unknown origin (no open redirect)', async () => {
+      await postFrom('https://evil.example');
+      expect(urls().success).toBe('http://localhost:5173/success?session_id={CHECKOUT_SESSION_ID}');
+    });
+
+    it('falls back to WEB_URL without an Origin header (server-to-server)', async () => {
+      await postFrom(undefined);
+      expect(urls().cancel).toBe('http://localhost:5173/paywall');
+    });
+
+    it('ignores the Origin header when ALLOWED_ORIGINS is unset', async () => {
+      vi.stubEnv('ALLOWED_ORIGINS', '');
+      await postFrom(DEMO);
+      expect(urls().cancel).toBe('http://localhost:5173/paywall');
+    });
+  });
+
   it('accepts a base64-encoded body', async () => {
     const body = Buffer.from(JSON.stringify(validBody), 'utf8').toString('base64');
     const res = await post(body, true);

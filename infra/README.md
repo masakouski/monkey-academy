@@ -57,11 +57,13 @@ pulumi config set --path 'allowedPriceIds[1]' price_...    # yearly plan
 pulumi config set --secret jiraBaseUrl https://<your-site>.atlassian.net
 
 # Optional overrides (defaults shown)
-# pulumi config set webUrl http://localhost:5173           # base for Stripe success_url / cancel_url
+# pulumi config set webUrl http://localhost:5173           # fallback base for Stripe success_url / cancel_url
 # pulumi config set jiraProjectKey MONK
 # pulumi config set jiraExtraLabels demo                   # comma-separated; default: none
 # pulumi config set --path 'allowedOrigins[0]' http://localhost:5173
 # pulumi config set reservedConcurrency 5                  # checkout only; default -1 (no reservation)
+# allowedOrigins is used twice: as the Function URL CORS list, and as ALLOWED_ORIGINS for checkout.
+# When a request's Origin is in that list, Stripe returns the user to that origin; otherwise to webUrl.
 
 # Build both Lambda bundles (infra zips functions/dist/checkout and functions/dist/stripe-webhook)
 (cd ../functions && npm install && npm run build)

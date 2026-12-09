@@ -23,15 +23,34 @@ async function fetchFromCms(signal?: AbortSignal): Promise<OnboardingResponse> {
   return (await res.json()) as OnboardingResponse;
 }
 
+// Dynamic imports keep bundled content out of the main chunk: each JSON file becomes its own
+// ~2.5 kB chunk, fetched only when that source is used. Two literal paths so Vite can split them.
 async function loadFixture(): Promise<OnboardingResponse> {
-  // Dynamic import keeps the fixture out of the main bundle when the CMS is the source.
   const mod = await import('../../content/onboarding.json');
   return mod.default as OnboardingResponse;
 }
 
+// Published Strapi content, pulled with `npm run content:pull` (the public demo ships this).
+async function loadSnapshot(): Promise<OnboardingResponse> {
+  const mod = await import('../../content/onboarding.snapshot.json');
+  return mod.default as OnboardingResponse;
+}
+
+export type ContentSource = 'cms' | 'snapshot' | 'fixture';
+
+export function contentSource(): ContentSource {
+  const v = import.meta.env.VITE_CONTENT_SOURCE;
+  return v === 'cms' || v === 'snapshot' ? v : 'fixture';
+}
+
 export async function fetchOnboarding(signal?: AbortSignal): Promise<OnboardingResponse> {
-  const source = import.meta.env.VITE_CONTENT_SOURCE === 'cms' ? 'cms' : 'fixture';
-  const data = source === 'cms' ? await fetchFromCms(signal) : await loadFixture();
+  const source = contentSource();
+  const data =
+    source === 'cms'
+      ? await fetchFromCms(signal)
+      : source === 'snapshot'
+        ? await loadSnapshot()
+        : await loadFixture();
   return normalize(data);
 }
 

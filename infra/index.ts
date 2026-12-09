@@ -88,6 +88,8 @@ const checkout = createLambda('checkout', {
     STRIPE_SECRET_PARAM: stripeSecretKey.name,
     ALLOWED_PRICE_IDS: allowedPriceIds.join(','),
     WEB_URL: webUrl,
+    // Same list as the CORS config: an allow-listed Origin is used as the success/cancel base.
+    ALLOWED_ORIGINS: allowedOrigins.join(','),
   },
   ssmParameters: [stripeSecretKey],
   // Must exceed the Stripe client budget (2 × 5s + backoff, functions/src/checkout/stripe-client.ts).

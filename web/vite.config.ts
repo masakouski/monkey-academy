@@ -8,7 +8,7 @@ export default defineConfig({
   server: { port: 5173, strictPort: true },
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
     // Tests run against the bundled fixture, whatever a developer has in .env.local.
     env: { VITE_CONTENT_SOURCE: 'fixture', VITE_CHECKOUT_URL: '', VITE_CMS_URL: '' },
     restoreMocks: true,

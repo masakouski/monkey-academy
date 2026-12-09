@@ -6,24 +6,33 @@ import {
   type FunctionUrlResult,
 } from '../shared/http.js';
 import { log } from '../shared/log.js';
-import { buildSessionParams, parseAllowList, validateRequest } from './request.js';
+import { buildSessionParams, parseAllowList, resolveReturnBase, validateRequest } from './request.js';
 import { getStripe } from './stripe-client.js';
 
-export { buildSessionParams, validateRequest } from './request.js';
+export { buildSessionParams, resolveReturnBase, validateRequest } from './request.js';
 
-type Config = { stripeSecretParam: string; allowedPriceIds: Set<string>; webUrl: string };
+type Config = {
+  stripeSecretParam: string;
+  allowedPriceIds: Set<string>;
+  webUrl: string;
+  /** Optional: browser origins whose own URL may be used as success/cancel base. */
+  allowedOrigins: Set<string>;
+};
 
 /** Reads env per invocation (cheap) so a misconfiguration is reported, not thrown at import. */
 function readConfig(): Config | { missing: string[] } {
   const stripeSecretParam = process.env.STRIPE_SECRET_PARAM ?? '';
   const allowedPriceIds = parseAllowList(process.env.ALLOWED_PRICE_IDS);
   const webUrl = process.env.WEB_URL ?? '';
+  const allowedOrigins = parseAllowList(process.env.ALLOWED_ORIGINS);
 
   const missing: string[] = [];
   if (!stripeSecretParam) missing.push('STRIPE_SECRET_PARAM');
   if (allowedPriceIds.size === 0) missing.push('ALLOWED_PRICE_IDS');
   if (!webUrl) missing.push('WEB_URL');
-  return missing.length ? { missing } : { stripeSecretParam, allowedPriceIds, webUrl };
+  return missing.length
+    ? { missing }
+    : { stripeSecretParam, allowedPriceIds, webUrl, allowedOrigins };
 }
 
 /**
@@ -72,7 +81,10 @@ export async function handler(event: FunctionUrlEvent): Promise<FunctionUrlResul
   try {
     const stripe = await getStripe(config.stripeSecretParam);
     const session = await stripe.checkout.sessions.create(
-      buildSessionParams(parsed.value, config.webUrl),
+      buildSessionParams(
+        parsed.value,
+        resolveReturnBase(event.headers?.origin, config.allowedOrigins, config.webUrl),
+      ),
     );
     if (!session.url) {
       // Only happens for ui_mode other than hosted; treat as a server bug.
