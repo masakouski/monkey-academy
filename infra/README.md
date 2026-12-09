@@ -202,7 +202,7 @@ gh variable set AWS_CI_ROLE_ARN --body "$(pulumi stack output ciRoleArn)"
 ```
 
 - `githubOidcSubPrefix` makes Pulumi create the GitHub OIDC provider and the `<prefix>-ci-preview` role. Trust: `<prefix>:pull_request` and `<prefix>:ref:refs/heads/main`. New repos use **immutable subjects** (`repo:owner@<id>/name@<id>`), so a hand-written `repo:owner/name` pattern fails with `Not authorized to perform sts:AssumeRoleWithWebIdentity`. Read the prefix from the API, as above.
-- The role has **no IAM policies**. `pulumi preview` compares the program with the stored state and the program makes no AWS data-source calls, so the provider only needs `sts:GetCallerIdentity`, which requires no permission. Add a scoped read policy if you add `--refresh` or `aws.get*` calls.
+- The role has one inline policy: `dynamodb:DescribeTable` on the `processed-events` table. `pulumi preview` compares the program with the stored state, and the DynamoDB table is the only resource whose diff calls AWS (`AccessDeniedException` on `DescribeTable` otherwise). Add scoped reads if you add `--refresh` or `aws.get*` calls.
 - `PULUMI_ACCESS_TOKEN`: app.pulumi.com → Personal access tokens. `gh secret set` prompts for it, so the token doesn't end up in shell history.
 - Until the secret and the variable exist, the preview step is skipped with a notice and the rest of CI still runs.
 - Stack name defaults to `dev` in your default Pulumi org. Override with the `PULUMI_STACK` repository variable (e.g. `org/monkey-academy/dev`).

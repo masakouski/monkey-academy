@@ -155,7 +155,7 @@ Deployment needs AWS, Stripe and Jira accounts. See [`infra/README.md`](infra/RE
 
 `cms/` has no automated tests (type check only). The price guard and CORS were checked by hand.
 
-**CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all of the above on every push to `main` and every pull request, one job per package, plus `pulumi preview` for the `dev` stack. The preview job gets AWS access through GitHub OIDC: it assumes an IAM role with no long-lived keys and **no permissions attached**, because a preview only diffs the program against the Pulumi Cloud state. It runs only on `main` and same-repo PRs, since the Pulumi token can decrypt stack secrets. Setup: [`infra/README.md`](infra/README.md#ci-pulumi-preview-from-github-actions).
+**CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all of the above on every push to `main` and every pull request, one job per package, plus `pulumi preview` for the `dev` stack. The preview job gets AWS access through GitHub OIDC: it assumes an IAM role with no long-lived keys and a single permission, `dynamodb:DescribeTable` on the project's table. A preview diffs the program against the Pulumi Cloud state, and only the DynamoDB table's diff calls AWS (found from the first CI failure, not guessed). It runs only on `main` and same-repo PRs, since the Pulumi token can decrypt stack secrets. Setup: [`infra/README.md`](infra/README.md#ci-pulumi-preview-from-github-actions).
 
 ## How this was built with AI
 

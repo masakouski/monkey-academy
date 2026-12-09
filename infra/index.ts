@@ -150,5 +150,5 @@ export const processedEventsTable = processedEvents.name;
 //   pulumi config set githubOidcSubPrefix "$(gh api repos/<owner>/<repo>/actions/oidc/customization/sub -q .sub_claim_prefix)"
 const githubOidcSubPrefix = config.get('githubOidcSubPrefix');
 export const ciRoleArn = githubOidcSubPrefix
-  ? createGithubCiRole(prefix, githubOidcSubPrefix).arn
+  ? createGithubCiRole(prefix, githubOidcSubPrefix, [processedEvents.arn]).arn
   : undefined;
