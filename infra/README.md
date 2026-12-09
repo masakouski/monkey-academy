@@ -195,13 +195,13 @@ line (status 401) with the query above. Stripe keeps retrying; restore the token
 `.github/workflows/ci.yml` runs `pulumi preview` on `main` and same-repo PRs. One-time setup:
 
 ```sh
-pulumi config set githubRepo <owner>/<repo>
+pulumi config set githubOidcSubPrefix "$(gh api repos/<owner>/<repo>/actions/oidc/customization/sub -q .sub_claim_prefix)"
 pulumi up
 gh secret set PULUMI_ACCESS_TOKEN
 gh variable set AWS_CI_ROLE_ARN --body "$(pulumi stack output ciRoleArn)"
 ```
 
-- `githubRepo` makes Pulumi create the GitHub OIDC provider and the `<prefix>-ci-preview` role. Trust: `repo:<owner>/<repo>:pull_request` and `repo:<owner>/<repo>:ref:refs/heads/main`.
+- `githubOidcSubPrefix` makes Pulumi create the GitHub OIDC provider and the `<prefix>-ci-preview` role. Trust: `<prefix>:pull_request` and `<prefix>:ref:refs/heads/main`. New repos use **immutable subjects** (`repo:owner@<id>/name@<id>`), so a hand-written `repo:owner/name` pattern fails with `Not authorized to perform sts:AssumeRoleWithWebIdentity`. Read the prefix from the API, as above.
 - The role has **no IAM policies**. `pulumi preview` compares the program with the stored state and the program makes no AWS data-source calls, so the provider only needs `sts:GetCallerIdentity`, which requires no permission. Add a scoped read policy if you add `--refresh` or `aws.get*` calls.
 - `PULUMI_ACCESS_TOKEN`: app.pulumi.com → Personal access tokens. `gh secret set` prompts for it, so the token doesn't end up in shell history.
 - Until the secret and the variable exist, the preview step is skipped with a notice and the rest of CI still runs.

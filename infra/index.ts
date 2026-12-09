@@ -145,7 +145,10 @@ export const stripeWebhookLogGroup = stripeWebhook.logGroup.name;
 
 export const processedEventsTable = processedEvents.name;
 
-// GitHub Actions role for `pulumi preview` via OIDC. Created only when the repo is configured:
-//   pulumi config set githubRepo <owner>/<repo>
-const githubRepo = config.get('githubRepo');
-export const ciRoleArn = githubRepo ? createGithubCiRole(prefix, githubRepo).arn : undefined;
+// GitHub Actions role for `pulumi preview` via OIDC. Created only when configured with the
+// repo's OIDC `sub` claim prefix (immutable subjects include owner/repo IDs):
+//   pulumi config set githubOidcSubPrefix "$(gh api repos/<owner>/<repo>/actions/oidc/customization/sub -q .sub_claim_prefix)"
+const githubOidcSubPrefix = config.get('githubOidcSubPrefix');
+export const ciRoleArn = githubOidcSubPrefix
+  ? createGithubCiRole(prefix, githubOidcSubPrefix).arn
+  : undefined;
