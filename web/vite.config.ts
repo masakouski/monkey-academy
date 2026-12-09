@@ -9,6 +9,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
+    // Tests run against the bundled fixture, whatever a developer has in .env.local.
+    env: { VITE_CONTENT_SOURCE: 'fixture', VITE_CHECKOUT_URL: '', VITE_CMS_URL: '' },
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,

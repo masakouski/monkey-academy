@@ -12,6 +12,7 @@ How AI was used to build Monkey Academy. Orchestrator: Claude Code (Claude Opus 
 | 2B | 2026-11-20 | `stripe-webhook` + Jira + infra for both Lambdas | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-2b-webhook-jira-infra.md` | ✅ (verified: build both bundles, tsc, 62 tests, infra tsc) | Followed plan literally and gave webhook the Stripe secret key it doesn't need; idempotency check can race (eventually-consistent search); Stripe CLI README commands written from memory |
 | 2C | 2026-11-20 | Webhook hardening: DynamoDB idempotency, drop Stripe key, paid-only | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-2c-webhook-hardening.md` | ✅ (verified: 82 tests, both bundles, infra tsc; mock run 18 resources) | Kept webhook timeout 15s although own analysis showed it's tight (orchestrator raised to 20s); unsure whether `stripe trigger` fixture is `paid` |
 | 3 | 2026-12-09 | First deploy + E2E (user runs account actions, orchestrator verifies) | Orchestrator · Opus 5.5 | User: "next steps on deploy" → `docs/deploy-checklist.md` | ✅ 19 resources; smoke tests; real 4242 checkout → Jira issue; resent event deduped | Gave zsh users commands with inline `#` comments (zsh treats them as args → `pulumi config set` printed help) |
+| 5 | 2026-12-09 | CI: GitHub Actions per package + `pulumi preview` via OIDC | Orchestrator · Opus 5.5 | User: "let's do the CI first" → `docs/plans/wave-5-ci.md` | ✅ locally (all jobs' commands green; preview +2 resources) — first GitHub run pending | Local run exposed 3 web tests depending on `web/.env.local` (written by the orchestrator in wave 3) → pinned `test.env` in `vite.config.ts` |
 | 4A | 2026-11-23 | Root README (architecture, run locally, decisions & trade-offs) | general-purpose subagent · Opus 5.5 (inherited) | → `docs/plans/wave-4a-readme.md` | ✅ after 4 orchestrator corrections | Overstated claims: "change funnel without a deploy" (contradicts build-time content plan), "exact bytes" (it's a UTF-8 string), TS 7 "for all others" (cms is TS 5), S3+CloudFront instead of planned Vercel/Netlify |
 
 ## Entries
@@ -86,4 +87,11 @@ How AI was used to build Monkey Academy. Orchestrator: Claude Code (Claude Opus 
 - **Good:** registered the webhook with `stripe webhook_endpoints create … | jq -r .secret | pulumi config set --secret …`, so the signing secret never hit the screen or the chat.
 - **Wrong:** inline `#` comments in copy-paste commands broke in zsh (`interactivecomments` is off by default). Fix: no inline comments in commands meant to be pasted.
 - **Caught:** an Atlassian *organization* API key (Admin API) was created instead of a personal API token (`ATATT…`) that Jira REST basic auth needs.
+
+### #5 — CI (orchestrator)
+- **Model:** Claude Opus 5.5 (orchestrator, no subagent: one workflow file + one small infra module).
+- **Outcome:** `.github/workflows/ci.yml` with jobs `web`, `functions`, `cms` (new `typecheck` script), `infra` (+ `pulumi preview`). `infra/github-oidc.ts`: GitHub OIDC provider + `ci-preview` role, created only when `githubRepo` is set.
+- **Decision:** the CI role has **no IAM policies**. `pulumi preview` diffs against the Pulumi Cloud state and the program has no `aws.get*` invokes, so only `sts:GetCallerIdentity` is called. Preview runs only on `main` / same-repo PRs because the Pulumi token decrypts stack secrets.
+- **Caught before push:** 3 web tests failed locally because the `web/.env.local` from wave 3 switched content to `cms`. CI would have been green (no `.env.local` there), hiding a flaky local setup. Fixed with `test.env` in `vite.config.ts`.
+- **Checked:** action major versions looked up from GitHub releases instead of written from memory (checkout v7, setup-node v7, configure-aws-credentials v6, pulumi/actions v7).
 

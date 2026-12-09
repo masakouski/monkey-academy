@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  functions:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  cms:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cms
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: cms/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+
+  infra:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write       # GitHub OIDC → AWS role, no long-lived keys
+      pull-requests: write  # preview summary as a PR comment
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            infra/package-lock.json
+            functions/package-lock.json
+      - name: Build Lambda bundles (Pulumi zips functions/dist)
+        working-directory: functions
+        run: npm ci && npm run build
+      - working-directory: infra
+        run: npm ci && npm run typecheck
+
+      # pulumi preview needs the Pulumi token (decrypts stack secrets) and the AWS role,
+      # so it runs only on main and same-repo PRs, and only once CI access is set up.
+      - name: Check preview prerequisites
+        id: gate
+        env:
+          HAS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN != '' }}
+          HAS_ROLE: ${{ vars.AWS_CI_ROLE_ARN != '' }}
+          SAME_REPO: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          if [ "$HAS_TOKEN" = true ] && [ "$HAS_ROLE" = true ] && [ "$SAME_REPO" = true ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping pulumi preview (token=$HAS_TOKEN role=$HAS_ROLE same_repo=$SAME_REPO)"
+          fi
+      - if: steps.gate.outputs.run == 'true'
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
+          aws-region: eu-north-1
+          role-session-name: gha-pulumi-preview
+          mask-aws-account-id: true
+      - if: steps.gate.outputs.run == 'true'
+        uses: pulumi/actions@v7
+        with:
+          command: preview
+          stack-name: ${{ vars.PULUMI_STACK || 'dev' }}
+          work-dir: infra
+          comment-on-pr: true
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}

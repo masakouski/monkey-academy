@@ -1,5 +1,6 @@
 import * as aws from '@pulumi/aws';
 import * as pulumi from '@pulumi/pulumi';
+import { createGithubCiRole } from './github-oidc';
 import { createLambda } from './lambda';
 import { secureParameter } from './secrets';
 
@@ -143,3 +144,8 @@ export const stripeWebhookFunctionName = stripeWebhook.fn.name;
 export const stripeWebhookLogGroup = stripeWebhook.logGroup.name;
 
 export const processedEventsTable = processedEvents.name;
+
+// GitHub Actions role for `pulumi preview` via OIDC. Created only when the repo is configured:
+//   pulumi config set githubRepo <owner>/<repo>
+const githubRepo = config.get('githubRepo');
+export const ciRoleArn = githubRepo ? createGithubCiRole(prefix, githubRepo).arn : undefined;

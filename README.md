@@ -51,7 +51,8 @@ The browser reads all content from one custom Strapi endpoint and POSTs the chos
 cms/        Strapi 5: question / plan / onboarding-copy types, GET /api/onboarding, seed, price guard
 web/        Funnel SPA: features/{quiz,loading,paywall,success}, shared/{api,ui}, styles/tokens.css
 functions/  Lambdas: src/checkout, src/stripe-webhook, src/shared (http, ssm, jira, idempotency, log)
-infra/      Pulumi stack: index.ts (resources), lambda.ts (createLambda), secrets.ts (SSM params)
+infra/      Pulumi stack: index.ts (resources), lambda.ts (createLambda), secrets.ts (SSM params), github-oidc.ts (CI role)
+.github/    workflows/ci.yml: lint, type checks, tests and builds per package, plus pulumi preview
 docs/       contracts.md (API shapes), deploy-checklist.md, plans/ (subagent plans), ai-log.md
 ```
 
@@ -149,9 +150,12 @@ Deployment needs AWS, Stripe and Jira accounts. See [`infra/README.md`](infra/RE
 (cd functions && npm test && npm run typecheck)
 (cd web && npm test && npm run lint && npm run build)
 (cd infra && npm run typecheck)
+(cd cms && npm run typecheck)
 ```
 
-`cms/` has no automated tests. The price guard and CORS were checked by hand.
+`cms/` has no automated tests (type check only). The price guard and CORS were checked by hand.
+
+**CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all of the above on every push to `main` and every pull request, one job per package, plus `pulumi preview` for the `dev` stack. The preview job gets AWS access through GitHub OIDC: it assumes an IAM role with no long-lived keys and **no permissions attached**, because a preview only diffs the program against the Pulumi Cloud state. It runs only on `main` and same-repo PRs, since the Pulumi token can decrypt stack secrets. Setup: [`infra/README.md`](infra/README.md#ci-pulumi-preview-from-github-actions).
 
 ## How this was built with AI
 
@@ -159,7 +163,7 @@ Claude Code acted as tech lead and orchestrator. It wrote `CLAUDE.md`, the API c
 
 ## What I'd do next
 
-- **CI**: GitHub Actions running tests, lint and type checks for every package, plus `pulumi preview` on pull requests.
+- **CD**: `pulumi up` on merge to `main`, behind a GitHub environment with required reviewers (needs a separate role that can actually deploy).
 - **Frontend deploy**: static hosting (Vercel or Netlify) with build-time content from Strapi, and the prod origin added to CORS.
 - **A/B testing the paywall**: plan order, copy and pricing variants, with conversion tracked per variant.
 - **Embedded Stripe Checkout** to keep users on the page.
