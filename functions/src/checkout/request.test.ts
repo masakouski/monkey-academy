@@ -96,6 +96,13 @@ describe('validateRequest', () => {
       expect(r.ok && r.value.answers.name).toEqual(['Banana']);
       expect(run(['x'.repeat(20)]).ok).toBe(true);
     });
+    it('upper-cases the first letter only', () => {
+      const name = (v: string) => { const r = run([v]); return r.ok && r.value.answers.name[0]; };
+      expect(name(' banana')).toBe('Banana');
+      expect(name('mcKenzie')).toBe('McKenzie');
+      expect(name('élise')).toBe('Élise');
+      expect(name('7up')).toBe('7up');
+    });
     it.each([
       ['empty', ['']],
       ['blank', ['   ']],

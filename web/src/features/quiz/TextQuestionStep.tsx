@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type Ref } from 'react';
 import type { QuestionStep } from '../../shared/api/types';
 import fieldStyles from './Field.module.css';
-import { isValidName, NAME_MAX_LENGTH } from './validation';
+import { capitalizeFirst, isValidName, NAME_MAX_LENGTH } from './validation';
 
 type Props = {
   question: QuestionStep;
@@ -49,7 +49,8 @@ export function TextQuestionStep({ question, title, value, onChange, onSubmit, h
           value={value}
           aria-invalid={showError || undefined}
           aria-describedby={showError ? `${ids.hint} ${ids.error}` : ids.hint}
-          onChange={(e) => onChange(e.target.value)}
+          // Capitalise as they type (desktop keyboards don't auto-capitalise); leading spaces are trimmed on Next.
+          onChange={(e) => onChange(capitalizeFirst(e.target.value))}
           onBlur={() => setTouched(true)}
         />
         <p id={ids.hint} className={fieldStyles.hint}>

@@ -93,12 +93,13 @@ export function validateRequest(rawBody: string): ValidationResult {
     clean[key] = values as string[];
   }
 
-  // kind 'text' (the monkey's name): one trimmed value, 1–20 chars (docs/contracts.md).
+  // kind 'text' (the monkey's name): one trimmed value, 1–20 chars, first letter upper-cased (docs/contracts.md).
   if ('name' in clean) {
     const [name, ...rest] = clean.name;
     const trimmed = name?.trim() ?? '';
     if (rest.length > 0 || trimmed.length < 1 || Array.from(trimmed).length > LIMITS.maxNameLength) return INVALID;
-    clean.name = [trimmed];
+    const [first = '', ...restChars] = Array.from(trimmed);
+    clean.name = [first.toLocaleUpperCase() + restChars.join('')];
   }
 
   const value: CheckoutRequest = { priceId, answers: clean, email, funnelUserId, marketingConsent };

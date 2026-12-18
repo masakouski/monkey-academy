@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useOnboarding } from '../../shared/api/useOnboarding';
@@ -8,29 +8,28 @@ import { StatusMessage } from '../../shared/ui/StatusMessage';
 import { selectGiftTier, selectSetGiftTier, useQuiz } from '../quiz/store';
 import { useCompleteQuiz } from '../quiz/useCompleteQuiz';
 import { Confetti, GiftBox } from './GiftBox';
-import { fillPercent, pickGiftTier } from './giftTier';
+import { couponLabel, fillPercent, GIFT_BOX_COUNT, GIFT_TIER } from './giftTier';
 import styles from './GiftPage.module.css';
 
 /** Used when the content was pulled before the gift copy existed. */
 const FALLBACK = {
   giftTitle: 'A little gift before your plan',
   giftSubtitle: '',
-  giftTapLabel: 'Tap to open',
+  giftTapLabel: 'Pick a box',
   giftResultTitle: 'You unlocked {percent} off your first payment',
   giftResultText: '',
   giftCtaLabel: 'Claim my discount',
 };
 
-type Props = {
-  /** Injectable for tests; the tier is rolled once and persisted. */
-  random?: () => number;
-};
+/** Middle box: where the picked box ends up, and the one shown on a revisit (the pick isn't persisted). */
+const CENTER = Math.floor(GIFT_BOX_COUNT / 2);
 
 /**
- * Between /loading and /paywall: a wobbling gift box (a real button). Opening it rolls the discount tier
- * once (persisted as `giftTier`); coming back shows the opened box with the same tier, never a re-roll.
+ * Between /loading and /paywall: three wobbling gift boxes (real buttons). Every box holds the same 15%;
+ * picking one zooms in on it, the lid flies off and a "−15%" coupon rises out. The tier is persisted as
+ * `giftTier`; coming back shows the opened box with the same tier.
  */
-export function GiftPage({ random = Math.random }: Props) {
+export function GiftPage() {
   const onboarding = useOnboarding();
   const ready = useCompleteQuiz(onboarding.data);
   const giftTier = useQuiz(selectGiftTier);
@@ -38,6 +37,7 @@ export function GiftPage({ random = Math.random }: Props) {
   const navigate = useNavigate();
 
   const [justOpened, setJustOpened] = useState(false);
+  const [picked, setPicked] = useState(CENTER);
   const [openedByKeyboard, setOpenedByKeyboard] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const ctaRef = useRef<HTMLButtonElement>(null);
@@ -72,8 +72,9 @@ export function GiftPage({ random = Math.random }: Props) {
   const copy = { ...FALLBACK, ...stripEmpty(onboarding.data.copy) };
   const opened = giftTier !== null;
 
-  const open = (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (giftTier === null) setGiftTier(pickGiftTier(random));
+  const open = (index: number, event: React.MouseEvent<HTMLButtonElement>) => {
+    if (giftTier === null) setGiftTier(GIFT_TIER);
+    setPicked(index);
     // detail === 0: the click was synthesised from Enter/Space, not a pointer.
     setOpenedByKeyboard(event.detail === 0);
     setJustOpened(true);
@@ -99,17 +100,42 @@ export function GiftPage({ random = Math.random }: Props) {
           {copy.giftSubtitle && <p className={styles.subtitle}>{copy.giftSubtitle}</p>}
         </header>
 
-        {opened ? (
-          <div className={styles.stage}>
-            <GiftBox state={justOpened ? 'opening' : 'open'} />
-            {justOpened && <Confetti />}
-          </div>
-        ) : (
-          <button type="button" className={styles.boxButton} onClick={open}>
-            <GiftBox state="closed" />
-            <span className={styles.tapLabel}>{copy.giftTapLabel}</span>
-          </button>
-        )}
+        <div className={styles.stage} data-opened={opened || undefined} data-animate={justOpened || undefined}>
+          {Array.from({ length: GIFT_BOX_COUNT }, (_, i) => {
+            // --shift: how many slots this box moves to reach the centre; --wobble-delay staggers the boxes.
+            const vars = { '--shift': CENTER - i, '--wobble-delay': `${i * 400}ms` } as CSSProperties;
+            if (!opened) {
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={styles.slot}
+                  style={vars}
+                  aria-label={`Gift box ${i + 1} of ${GIFT_BOX_COUNT}`}
+                  onClick={(e) => open(i, e)}
+                >
+                  <GiftBox state="closed" />
+                </button>
+              );
+            }
+            const isPicked = i === picked;
+            return (
+              <div key={i} className={styles.slot} style={vars} data-picked={isPicked || undefined}>
+                {isPicked ? (
+                  <GiftBox state={justOpened ? 'opening' : 'open'} coupon={couponLabel(giftTier)} />
+                ) : (
+                  <GiftBox state="closed" />
+                )}
+              </div>
+            );
+          })}
+          {justOpened && (
+            <span className={styles.confettiAnchor}>
+              <Confetti />
+            </span>
+          )}
+        </div>
+        {!opened && <p className={styles.tapLabel}>{copy.giftTapLabel}</p>}
 
         {/* Always in the DOM so the result is announced when it appears. */}
         <div className={styles.result} aria-live="polite" data-animate={justOpened || undefined}>

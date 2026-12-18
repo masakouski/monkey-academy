@@ -1,6 +1,6 @@
 # Plan W8 — Fixes, empathy screen, gift box discount, 3 plans
 
-**Status:** built and verified locally 2026-12-18. Deploy (`pulumi up` + push) pending the user's OK.
+**Status:** deployed 2026-12-18 (`pulumi up` first, then push). Live checkout verified: 3 months + gift 15% → $21.24, tier 25 → 400. Gift tiers and the order of the info screens changed in wave 9.
 **Owner:** orchestrator (contract, fixture, Stripe test objects, Pulumi config), then three tracks: A cms, B web, C functions + infra.
 
 ## Part 1 — Fixes (web, from the user's test on the live demo)

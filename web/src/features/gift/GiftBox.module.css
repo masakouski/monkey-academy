@@ -1,6 +1,6 @@
 .box {
   display: block;
-  width: 12rem;
+  width: 100%;
   height: auto;
   overflow: visible;
 }
@@ -34,13 +34,61 @@
   fill: var(--color-accent-soft);
   transform-box: fill-box;
   transform-origin: center;
-  animation: glow 600ms var(--easing) both;
+}
+
+/* Opening order: the page zooms in on the box first (~450ms), then the lid flies off, then the coupon rises. */
+.box[data-state='opening'] .glow {
+  animation: glow 600ms var(--easing) 450ms both;
+}
+
+/* Coupon: rests above the box (final state, also on a revisit); while opening it rises out of the box. */
+.coupon {
+  transform: translateY(-84px);
+}
+
+.box[data-state='opening'] .coupon {
+  animation: couponRise 900ms cubic-bezier(0.25, 1.4, 0.5, 1) 750ms both;
+}
+
+.couponPaper {
+  fill: var(--color-surface);
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+
+.couponEdge {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.couponText {
+  fill: var(--color-primary);
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: var(--font-weight-bold);
+}
+
+@keyframes couponRise {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(0.9);
+  }
+  60% {
+    transform: translateY(-84px) rotate(-4deg) scale(1.08);
+  }
+  80% {
+    transform: translateY(-84px) rotate(2deg) scale(1);
+  }
+  100% {
+    transform: translateY(-84px) rotate(0deg) scale(1);
+  }
 }
 
 /* Gentle wobble with a pause, rocking on the bottom edge. */
 .box[data-state='closed'] {
   transform-origin: 50% 95%;
-  animation: wobble 2400ms ease-in-out infinite;
+  animation: wobble 2400ms ease-in-out var(--wobble-delay, 0ms) infinite;
 }
 
 .lid {
@@ -49,7 +97,7 @@
 }
 
 .box[data-state='opening'] .lid {
-  animation: lidOff 700ms cubic-bezier(0.3, 0.6, 0.4, 1) forwards;
+  animation: lidOff 700ms cubic-bezier(0.3, 0.6, 0.4, 1) 450ms forwards;
 }
 
 .box[data-state='open'] .lid {
@@ -115,7 +163,7 @@
   border-radius: 2px;
   background: var(--color-accent);
   opacity: 0;
-  animation: burst 1100ms cubic-bezier(0.2, 0.7, 0.3, 1) 150ms forwards;
+  animation: burst 1100ms cubic-bezier(0.2, 0.7, 0.3, 1) 650ms forwards;
 }
 
 .bit:nth-child(3n + 1) {
@@ -168,6 +216,12 @@
     animation-duration: 300ms !important;
   }
 
+  /* The coupon simply appears in place. */
+  .box[data-state='opening'] .coupon {
+    animation: fadeIn 300ms linear 200ms both;
+    animation-duration: 300ms !important;
+  }
+
   .glow {
     animation: none;
   }
@@ -179,6 +233,12 @@
 
 @keyframes fadeOut {
   to {
+    opacity: 0;
+  }
+}
+
+@keyframes fadeIn {
+  from {
     opacity: 0;
   }
 }

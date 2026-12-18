@@ -65,6 +65,8 @@ describe('onboarding flow (fixture content)', () => {
     expect(next().disabled).toBe(true);
     fireEvent.blur(nameInput);
     expect(screen.getByRole('alert').textContent).toMatch(/enter a name/i);
+    fireEvent.change(nameInput, { target: { value: 'banana' } });
+    expect(nameInput.value).toBe('Banana'); // first letter capitalised while typing
     fireEvent.change(nameInput, { target: { value: '  Banana ' } });
     expect(next().disabled).toBe(false);
     fireEvent.click(next());
@@ -104,15 +106,15 @@ describe('onboarding flow (fixture content)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /come when called/i }));
     fireEvent.click(next());
 
-    // "+15%" mood chart after goals
-    await expectStep('Monkeys on a plan are happier', null);
-    expect(screen.getByText('+15%')).toBeTruthy();
-    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/With Monkey Academy.*Without a plan/);
-    fireEvent.click(next());
-
     // 8. daily time
     await expectStep('How much time can you train each day?', 8);
     fireEvent.click(screen.getByRole('radio', { name: /10 minutes/i }));
+    fireEvent.click(next());
+
+    // "+15%" mood chart after daily time
+    await expectStep('Monkeys on a plan are happier', null);
+    expect(screen.getByText('+15%')).toBeTruthy();
+    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/With Monkey Academy.*Without a plan/);
     fireEvent.click(next());
 
     // 9. email
@@ -341,7 +343,6 @@ describe('onboarding flow (fixture content)', () => {
       'fetch',
       vi.fn(async () => new Response(JSON.stringify({ error: 'internal' }), { status: 500 })),
     );
-    vi.spyOn(Math, 'random').mockReturnValue(0.6); // → 15%
     useQuiz.setState({ answers: COMPLETE_ANSWERS, email: 'kim@example.com' });
     await loadOnboarding(); // content cached, so the pages render synchronously under fake timers
     goTo('/loading');
@@ -360,11 +361,18 @@ describe('onboarding flow (fixture content)', () => {
     const live = document.querySelector('[aria-live="polite"]')!;
     expect(live.textContent).toBe('');
 
-    // a native <button> (Enter/Space activate it in every browser), named by the tap label
-    const box = screen.getByRole('button', { name: 'Tap to open' });
-    expect(box.tagName).toBe('BUTTON');
+    // three native <button>s (Enter/Space activate them in every browser); every box holds 15%
+    expect(screen.getByText('Pick a box')).toBeTruthy();
+    const boxes = screen.getAllByRole('button', { name: /^Gift box \d of 3$/ });
+    expect(boxes).toHaveLength(3);
+    const box = boxes[0];
     box.focus();
-    fireEvent.click(box);
+    fireEvent.click(box); // detail 0, as from the keyboard
+
+    expect(screen.queryAllByRole('button', { name: /^Gift box/ })).toHaveLength(0);
+    const picked = document.querySelector('[data-picked]')!;
+    expect(picked.querySelector('[data-testid="gift-box"]')!.getAttribute('data-state')).toBe('opening');
+    expect(picked.querySelector('[data-testid="gift-coupon"]')!.textContent).toBe('\u221215%');
 
     expect(live.textContent).toContain('You unlocked 15% off your first payment');
     expect(useQuiz.getState().giftTier).toBe(15);
@@ -386,16 +394,16 @@ describe('onboarding flow (fixture content)', () => {
     expect(JSON.parse(init.body as string)).toMatchObject({ priceId: 'price_fixture_quarterly', giftTier: 15 });
   });
 
-  it('revisiting /gift shows the opened box with the same tier, never a re-roll', async () => {
-    const random = vi.spyOn(Math, 'random');
+  it('revisiting /gift shows the opened box with the same tier, never a re-pick', async () => {
     useQuiz.setState({ answers: COMPLETE_ANSWERS, email: 'kim@example.com', giftTier: 20 });
     goTo('/gift');
     render(<App />);
     await screen.findByRole('heading', { name: 'You unlocked 20% off your first payment' });
-    expect(screen.queryByRole('button', { name: 'Tap to open' })).toBeNull();
-    expect(screen.getByTestId('gift-box').getAttribute('data-state')).toBe('open');
+    expect(screen.queryAllByRole('button', { name: /^Gift box/ })).toHaveLength(0);
+    const picked = document.querySelector('[data-picked]')!;
+    expect(picked.querySelector('[data-testid="gift-box"]')!.getAttribute('data-state')).toBe('open');
+    expect(picked.querySelector('[data-testid="gift-coupon"]')!.textContent).toBe('\u221220%');
     expect(screen.queryByTestId('confetti')).toBeNull();
-    expect(random).not.toHaveBeenCalled();
     expect(useQuiz.getState().giftTier).toBe(20);
   });
 });

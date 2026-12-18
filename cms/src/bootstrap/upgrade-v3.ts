@@ -6,12 +6,14 @@ import { EMPATHY_SCREEN, GIFT_AND_DEMO_COPY, QUARTER_PLAN } from './seed';
  * Wave 8 content upgrade for a DB at the funnel v2 state (2 plans month/year, "+15%" info screen at order 65).
  * Runs on every start with SEED=true, after upgrade-v2; idempotent: a second run changes nothing.
  *
- * - info screens: set `visual` where missing (moodChart), move the moodChart screen 65 -> 75 (only if still at 65),
+ * - info screens: set `visual` where missing (moodChart), move the moodChart screen from 65 (v2) or 75 (first wave-8 build) to 85,
+ *   after the daily-time question (only if still at one of those orders),
  *   add the empathy (pictogram) screen if no pictogram screen exists;
  * - plans: fill empty `priceAmount`/`currency` from `priceLabel`; create the 3-month plan (stripePriceId from
  *   env UPGRADE_QUARTER_PRICE_ID, skipped with a warning when unset) and make it the only highlighted plan.
  *   An existing plan's stripePriceId, name, label and features are never written;
- * - onboarding copy: fill empty gift / demo-end fields.
+ * - onboarding copy: fill empty gift / demo-end fields; replace a superseded seed default (exact match only,
+ *   so an editor's own text is kept).
  *
  * Draft & Publish (v5): changes go to the draft, then the document is published only if it already had a
  * published version (or we create it here), so nothing an editor kept as draft goes live.
@@ -19,8 +21,11 @@ import { EMPATHY_SCREEN, GIFT_AND_DEMO_COPY, QUARTER_PLAN } from './seed';
 type Doc = Record<string, any>;
 
 const LOG = '[upgrade-v3]';
-const OLD_MOOD_CHART_ORDER = 65;
-const NEW_MOOD_CHART_ORDER = 75;
+const OLD_MOOD_CHART_ORDERS = [65, 75];
+const NEW_MOOD_CHART_ORDER = 85;
+
+/** Seed defaults that a later build replaced: the three-box picker made "Tap to open" wrong. */
+const SUPERSEDED_COPY: Record<string, string> = { giftTapLabel: 'Tap to open' };
 
 const isEmpty = (v: unknown) => v == null || (typeof v === 'string' && v.trim() === '');
 
@@ -45,7 +50,7 @@ const upgradeInfoScreens = async (strapi: Core.Strapi) => {
 
   // Only pre-wave-8 screens lack `visual`, and they were all mood charts.
   const visualOf = (d: Doc) => d.visual ?? 'moodChart';
-  const needsMove = (d: Doc) => visualOf(d) === 'moodChart' && d.order === OLD_MOOD_CHART_ORDER;
+  const needsMove = (d: Doc) => visualOf(d) === 'moodChart' && OLD_MOOD_CHART_ORDERS.includes(d.order);
 
   for (const draft of drafts) {
     const live = liveById.get(draft.documentId);
@@ -186,8 +191,9 @@ const fillGiftAndDemoCopy = async (strapi: Core.Strapi) => {
   if (!draft) return; // no copy at all: nothing to upgrade (seed creates it complete)
 
   const keys = Object.keys(GIFT_AND_DEMO_COPY) as (keyof typeof GIFT_AND_DEMO_COPY)[];
-  const missingInDraft = keys.filter((k) => isEmpty((draft as Doc)[k]));
-  const liveNeeds = Boolean(live) && keys.some((k) => isEmpty((live as Doc)[k]));
+  const stale = (doc: Doc, k: string) => isEmpty(doc[k]) || doc[k] === SUPERSEDED_COPY[k];
+  const missingInDraft = keys.filter((k) => stale(draft as Doc, k));
+  const liveNeeds = Boolean(live) && keys.some((k) => stale(live as Doc, k));
   if (missingInDraft.length === 0 && !liveNeeds) return;
 
   if (missingInDraft.length > 0) {

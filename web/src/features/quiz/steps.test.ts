@@ -99,6 +99,8 @@ describe('{name} interpolation', () => {
 
   it('monkeyName returns the trimmed valid name or null', () => {
     expect(monkeyName({ name: ['  Banana  '] })).toBe('Banana');
+    expect(monkeyName({ name: [' banana'] })).toBe('Banana');
+    expect(monkeyName({ name: ['mcKenzie'] })).toBe('McKenzie');
     expect(monkeyName({ name: [''] })).toBeNull();
     expect(monkeyName({ name: ['x'.repeat(21)] })).toBeNull();
     expect(monkeyName({})).toBeNull();

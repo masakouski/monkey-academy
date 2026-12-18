@@ -72,7 +72,7 @@ type OnboardingCopy = {
   demoEndText: string;          // /app page, may contain line breaks
   giftTitle: string;            // /gift page, before the paywall
   giftSubtitle: string;
-  giftTapLabel: string;         // "Tap to open"
+  giftTapLabel: string;         // "Pick a box" (label under the three boxes)
   giftResultTitle: string;      // contains {percent}, e.g. "You unlocked {percent} off your first payment"
   giftResultText: string;
   giftCtaLabel: string;         // "Claim my discount"
@@ -91,14 +91,14 @@ Seed step order and slugs:
 |---|---|---|---|---|
 | 10 | question | `species` | single | `capuchin`, `marmoset`, `chimpanzee` |
 | 20 | question | `sex` | single | `male`, `female` |
-| 30 | question | `name` | text | free text, trimmed, 1–20 chars |
+| 30 | question | `name` | text | free text, trimmed, 1–20 chars, first letter upper-cased (web while typing, checkout again) |
 | 40 | question | `age` | single | `baby`, `youngster`, `adult`, `elder` |
 | 50 | question | `temperament` | single | `calm`, `playful`, `stubborn`, `shy` |
 | 60 | question | `problems` | multi | (seed values) |
 | 62 | info | — | — | empathy: "7 in 10", visual `pictogram`, 7 filled |
 | 70 | question | `goals` | multi | (seed values) |
-| 75 | info | — | — | "+15% happier", visual `moodChart` |
 | 80 | question | `dailyTime` | single | `5`, `10`, `15`, `20plus` |
+| 85 | info | — | — | "+15% happier", visual `moodChart` |
 | 90 | email | — | — | — |
 
 Progress bar counts question and email steps (9 in the seed); info steps are not counted.
@@ -115,7 +115,7 @@ type CheckoutRequest = {
   email: string;                         // required, trimmed, ≤ 254 chars, x@y.z shape
   funnelUserId: string;                  // UUID, generated in the browser, persisted
   marketingConsent: boolean;
-  giftTier?: 10 | 15 | 20;               // won on /gift; server maps it to a coupon via an allow-list
+  giftTier?: 10 | 15 | 20;               // won on /gift (the web always sends 15: every box holds 15%); server maps it to a coupon via an allow-list
 };
 ```
 Response 200: `{ url: string }` (Stripe Checkout URL).

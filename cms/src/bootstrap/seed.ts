@@ -124,7 +124,7 @@ export const EMPATHY_SCREEN = {
 };
 
 export const MOOD_CHART_SCREEN = {
-  order: 75,
+  order: 85,
   title: 'Monkeys on a plan are happier',
   statValue: '+15%',
   statLabel: 'happier after 8 weeks of daily lessons',
@@ -197,7 +197,7 @@ export const GIFT_AND_DEMO_COPY = {
     'Monkey Academy is a demo of a possible onboarding funnel, not a real app.\nIn a real product, you would now install the app, sign in with the same email using a one-time code, and find your paid plan and quiz answers already there.',
   giftTitle: 'A little gift before your plan',
   giftSubtitle: 'Monkeys love surprises. So do we.',
-  giftTapLabel: 'Tap to open',
+  giftTapLabel: 'Pick a box',
   giftResultTitle: 'You unlocked {percent} off your first payment',
   giftResultText: 'Your discount is saved and applied on the next screen.',
   giftCtaLabel: 'Claim my discount',

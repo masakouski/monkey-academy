@@ -3,7 +3,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start; /* top-aligned so the title doesn't jump when the result appears */
+  padding-top: var(--space-6);
   gap: var(--space-5);
   text-align: center;
 }
@@ -24,46 +25,91 @@
   color: var(--color-ink-muted);
 }
 
-.boxButton {
+/*
+ * Three boxes in a row. When one is picked the others shrink away and the picked box slides to the centre
+ * and zooms in (transform-origin at its centre); the stage is tall enough for the zoomed box plus the coupon.
+ * Final positions are plain styles (a revisit shows them at once); [data-animate] only adds the motion.
+ */
+.stage {
+  --slot: 6rem;
+  --slot-gap: var(--space-3);
+  position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-6);
+  justify-content: center;
+  align-items: flex-end; /* boxes stand on one line; the zoom grows upwards from it */
+  gap: var(--slot-gap);
+  width: 100%;
+  height: 12.5rem;
+}
+
+.slot {
+  flex: none;
+  width: var(--slot);
+  padding: 0;
   border: 0;
   border-radius: var(--radius-lg);
   background: transparent;
-  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.boxButton:hover .tapLabel {
-  background: var(--color-primary-hover);
+button.slot {
+  cursor: pointer;
+  transition: transform 150ms var(--easing);
 }
 
-.boxButton:active {
-  transform: scale(0.98);
+button.slot:hover {
+  transform: translateY(-0.25rem);
+}
+
+button.slot:active {
+  transform: scale(0.96);
+}
+
+.stage[data-opened] .slot {
+  opacity: 0;
+  transform: scale(0.6);
+  pointer-events: none;
+}
+
+.stage[data-opened] .slot[data-picked] {
+  opacity: 1;
+  transform-origin: 50% 100%;
+  transform: translateX(calc(var(--shift) * (var(--slot) + var(--slot-gap)))) scale(1.8);
+}
+
+.stage[data-animate] .slot {
+  animation: shrinkAway 300ms var(--easing) both;
+}
+
+.stage[data-animate] .slot[data-picked] {
+  animation: zoomIn 500ms var(--easing) both;
+}
+
+@keyframes shrinkAway {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes zoomIn {
+  from {
+    transform: translateX(0) scale(1);
+  }
+}
+
+/* Where the lid of the zoomed box sits; the confetti bursts from there. */
+.confettiAnchor {
+  position: absolute;
+  left: 50%;
+  top: 6.3rem;
+  width: 0;
+  height: 0;
 }
 
 .tapLabel {
-  min-height: var(--tap-target);
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-2) var(--space-5);
-  border-radius: var(--radius-pill);
-  background: var(--color-primary);
-  color: var(--color-primary-ink);
+  color: var(--color-primary);
   font-weight: var(--font-weight-bold);
-  box-shadow: var(--shadow-raised);
-}
-
-/* Same footprint as the button so nothing jumps when it opens. */
-.stage {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: var(--space-4) var(--space-6) calc(var(--space-4) + var(--tap-target) + var(--space-3));
 }
 
 .result {
@@ -86,7 +132,7 @@
 /* After a fresh open the result follows the lid; on a revisit it is simply there. */
 .result[data-animate],
 .footer[data-animate] {
-  animation: rise 400ms var(--easing) 450ms both;
+  animation: rise 400ms var(--easing) 1400ms both;
 }
 
 @keyframes rise {
@@ -103,14 +149,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .boxButton:active {
+  button.slot:hover,
+  button.slot:active {
     transform: none;
   }
 
   /* Fade only, with a real duration (opacity is fine for reduced motion). */
   .result[data-animate],
   .footer[data-animate] {
-    animation: fade 300ms linear 200ms both;
+    animation: fade 300ms linear 500ms both;
     animation-duration: 300ms !important;
   }
 }

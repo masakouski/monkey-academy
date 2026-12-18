@@ -206,20 +206,6 @@
       "placeholder": null
     },
     {
-      "type": "info",
-      "documentId": "twgps7ux66up8p4k5zf0zrtj",
-      "order": 75,
-      "title": "Monkeys on a plan are happier",
-      "statValue": "+15%",
-      "statLabel": "happier after 8 weeks of daily lessons",
-      "body": "A few minutes of practice every day turns chaos into routine. Monkeys love knowing what comes next, and their mood climbs week after week.",
-      "baselineLabel": "Without a plan",
-      "withPlanLabel": "With Monkey Academy",
-      "footnote": "Illustrative data. Monkey Academy is a demo app.",
-      "visual": "moodChart",
-      "pictogramFilled": null
-    },
-    {
       "type": "question",
       "documentId": "bdwsp77br3sl5tcsu7m48rkd",
       "slug": "dailyTime",
@@ -249,6 +235,20 @@
         }
       ],
       "placeholder": null
+    },
+    {
+      "type": "info",
+      "documentId": "twgps7ux66up8p4k5zf0zrtj",
+      "order": 85,
+      "title": "Monkeys on a plan are happier",
+      "statValue": "+15%",
+      "statLabel": "happier after 8 weeks of daily lessons",
+      "body": "A few minutes of practice every day turns chaos into routine. Monkeys love knowing what comes next, and their mood climbs week after week.",
+      "baselineLabel": "Without a plan",
+      "withPlanLabel": "With Monkey Academy",
+      "footnote": "Illustrative data. Monkey Academy is a demo app.",
+      "visual": "moodChart",
+      "pictogramFilled": null
     },
     {
       "type": "email",
@@ -321,7 +321,7 @@
     "demoEndText": "Monkey Academy is a demo of a possible onboarding funnel, not a real app.\nIn a real product, you would now install the app, sign in with the same email using a one-time code, and find your paid plan and quiz answers already there.",
     "giftTitle": "A little gift before your plan",
     "giftSubtitle": "Monkeys love surprises. So do we.",
-    "giftTapLabel": "Tap to open",
+    "giftTapLabel": "Pick a box",
     "giftResultTitle": "You unlocked {percent} off your first payment",
     "giftResultText": "Your discount is saved and applied on the next screen.",
     "giftCtaLabel": "Claim my discount"

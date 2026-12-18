@@ -216,20 +216,6 @@
       "placeholder": null
     },
     {
-      "type": "info",
-      "documentId": "fixture-info-happier",
-      "order": 75,
-      "title": "Monkeys on a plan are happier",
-      "statValue": "+15%",
-      "statLabel": "happier after 8 weeks of daily lessons",
-      "body": "Short, regular practice turns chaos into routine. Owners who stick to a plan see the mood lift week by week.",
-      "baselineLabel": "Without a plan",
-      "withPlanLabel": "With Monkey Academy",
-      "footnote": "Illustrative data. Monkey Academy is a demo app.",
-      "visual": "moodChart",
-      "pictogramFilled": null
-    },
-    {
       "type": "question",
       "documentId": "fixture-q-daily-time",
       "slug": "dailyTime",
@@ -259,6 +245,20 @@
         }
       ],
       "placeholder": null
+    },
+    {
+      "type": "info",
+      "documentId": "fixture-info-happier",
+      "order": 85,
+      "title": "Monkeys on a plan are happier",
+      "statValue": "+15%",
+      "statLabel": "happier after 8 weeks of daily lessons",
+      "body": "Short, regular practice turns chaos into routine. Owners who stick to a plan see the mood lift week by week.",
+      "baselineLabel": "Without a plan",
+      "withPlanLabel": "With Monkey Academy",
+      "footnote": "Illustrative data. Monkey Academy is a demo app.",
+      "visual": "moodChart",
+      "pictogramFilled": null
     },
     {
       "type": "email",
@@ -331,7 +331,7 @@
     "demoEndText": "Monkey Academy is a demo of a possible onboarding funnel, not a real app.\nIn a real product, you would now install the app, sign in with the same email using a one-time code, and find your paid plan and quiz answers already there.",
     "giftTitle": "A little gift before your plan",
     "giftSubtitle": "Monkeys love surprises. So do we.",
-    "giftTapLabel": "Tap to open",
+    "giftTapLabel": "Pick a box",
     "giftResultTitle": "You unlocked {percent} off your first payment",
     "giftResultText": "Your discount is saved and applied on the next screen.",
     "giftCtaLabel": "Claim my discount"
