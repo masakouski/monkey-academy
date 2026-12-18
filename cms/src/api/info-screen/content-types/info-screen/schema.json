@@ -5,7 +5,7 @@
     "singularName": "info-screen",
     "pluralName": "info-screens",
     "displayName": "Info Screen",
-    "description": "Non-question funnel step with a stat and a chart (shares the order space with questions)"
+    "description": "Non-question funnel step with a stat and a visual (mood chart or pictogram) (shares the order space with questions)"
   },
   "options": { "draftAndPublish": true },
   "pluginOptions": {},
@@ -15,8 +15,10 @@
     "statValue": { "type": "string", "required": true },
     "statLabel": { "type": "string", "required": true },
     "body": { "type": "text", "required": true },
-    "baselineLabel": { "type": "string", "required": true },
-    "withPlanLabel": { "type": "string", "required": true },
-    "footnote": { "type": "string", "required": true }
+    "baselineLabel": { "type": "string" },
+    "withPlanLabel": { "type": "string" },
+    "footnote": { "type": "string", "required": true },
+    "visual": { "type": "enumeration", "enum": ["moodChart", "pictogram"], "required": true, "default": "moodChart" },
+    "pictogramFilled": { "type": "integer", "min": 0, "max": 10 }
   }
 }

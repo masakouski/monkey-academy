@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useOnboarding } from '../../shared/api/useOnboarding';
 import { Screen } from '../../shared/ui/Screen';
+import { LoadingChecklist } from './LoadingChecklist';
 import { hasLottieAsset } from './lottieAsset';
 import { SWING_CYCLE_MS, SwingingMonkey } from './SwingingMonkey';
 import styles from './LoadingPage.module.css';
@@ -32,7 +33,7 @@ export function LoadingPage() {
 
   useEffect(() => {
     titleRef.current?.focus();
-    const t = window.setTimeout(() => navigate('/paywall', { replace: true }), LOADING_DURATION_MS);
+    const t = window.setTimeout(() => navigate('/gift', { replace: true }), LOADING_DURATION_MS);
     return () => window.clearTimeout(t);
   }, [navigate]);
 
@@ -56,11 +57,7 @@ export function LoadingPage() {
           aria-valuetext="Working on it"
           style={{ animationDuration: `${LOADING_DURATION_MS}ms` }}
         />
-        <ul className={styles.steps}>
-          <li>Matching lessons to your monkey's age</li>
-          <li>Prioritising your goals</li>
-          <li>Packing the banana budget</li>
-        </ul>
+        <LoadingChecklist durationMs={LOADING_DURATION_MS} />
       </div>
     </Screen>
   );

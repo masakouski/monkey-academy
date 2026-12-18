@@ -39,8 +39,12 @@ input {
   outline-offset: 2px;
 }
 
-/* Headings receive programmatic focus on step change; don't draw a ring for that. */
-[tabindex='-1']:focus:not(:focus-visible) {
+/*
+ * Page headings take programmatic focus on route/step change (screen readers start there), but they are
+ * not controls: no ring for them, even when the browser treats that focus as :focus-visible (e.g. after
+ * the Stripe redirect). Scoped to headings so interactive elements always keep their ring.
+ */
+:is(h1, h2, h3)[tabindex='-1']:focus {
   outline: none;
 }
 

@@ -28,6 +28,8 @@ type InfoStep = {
   baselineLabel: string;
   withPlanLabel: string;
   footnote: string;
+  visual: 'moodChart' | 'pictogram';
+  pictogramFilled: number | null; // 0–10, pictogram only
 };
 
 type EmailStep = {
@@ -46,7 +48,9 @@ type Plan = {
   documentId: string;
   name: string;
   priceLabel: string;
-  period: 'month' | 'year';
+  period: 'month' | 'quarter' | 'year';
+  priceAmount: number; // minor units
+  currency: string; // ISO 4217, lower case
   stripePriceId: string;
   highlighted: boolean;
   features: string[];
@@ -60,11 +64,20 @@ type OnboardingCopy = {
   ctaLabel: string;
   successTitle: string;
   successText: string;
+  successAppCtaLabel: string;
+  demoEndTitle: string;
+  demoEndText: string;
+  giftTitle: string;
+  giftSubtitle: string;
+  giftTapLabel: string;
+  giftResultTitle: string;
+  giftResultText: string;
+  giftCtaLabel: string;
 };
 
 type OnboardingResponse = {
   steps: Step[]; // sorted by order asc, published only
-  plans: Plan[];
+  plans: Plan[]; // sorted by billing length: month, quarter, year
   copy: OnboardingCopy;
 };
 
@@ -102,6 +115,8 @@ const toInfoStep = (i: Doc): InfoStep => ({
   baselineLabel: i.baselineLabel ?? '',
   withPlanLabel: i.withPlanLabel ?? '',
   footnote: i.footnote ?? '',
+  visual: i.visual === 'pictogram' ? 'pictogram' : 'moodChart',
+  pictogramFilled: i.visual === 'pictogram' && typeof i.pictogramFilled === 'number' ? i.pictogramFilled : null,
 });
 
 /** The email step lives on the copy single type; it is omitted only when emailStepOrder is empty. */
@@ -123,6 +138,8 @@ const toPlan = (p: Doc): Plan => ({
   name: p.name,
   priceLabel: p.priceLabel,
   period: p.period,
+  priceAmount: p.priceAmount,
+  currency: p.currency,
   stripePriceId: p.stripePriceId,
   highlighted: Boolean(p.highlighted),
   features: Array.isArray(p.features) ? p.features.map(String) : [],
@@ -136,7 +153,23 @@ const toCopy = (c: Doc): OnboardingCopy => ({
   ctaLabel: c.ctaLabel,
   successTitle: c.successTitle,
   successText: c.successText,
+  successAppCtaLabel: c.successAppCtaLabel ?? '',
+  demoEndTitle: c.demoEndTitle ?? '',
+  demoEndText: c.demoEndText ?? '',
+  giftTitle: c.giftTitle ?? '',
+  giftSubtitle: c.giftSubtitle ?? '',
+  giftTapLabel: c.giftTapLabel ?? '',
+  giftResultTitle: c.giftResultTitle ?? '',
+  giftResultText: c.giftResultText ?? '',
+  giftCtaLabel: c.giftCtaLabel ?? '',
 });
+
+/** Billing length rank: the enum is sorted explicitly, never by its string value. */
+const PERIOD_RANK: Record<Plan['period'], number> = { month: 1, quarter: 3, year: 12 };
+
+const byBillingLength = (a: Plan, b: Plan) =>
+  (PERIOD_RANK[a.period] ?? Number.MAX_SAFE_INTEGER) - (PERIOD_RANK[b.period] ?? Number.MAX_SAFE_INTEGER) ||
+  a.priceAmount - b.priceAmount;
 
 export default ({ strapi }: { strapi: Core.Strapi }) =>
   ({
@@ -151,10 +184,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) =>
           status: 'published',
           sort: 'order:asc',
         }),
-        strapi.documents('api::plan.plan').findMany({
-          status: 'published',
-          sort: 'period:asc',
-        }),
+        strapi.documents('api::plan.plan').findMany({ status: 'published' }),
         strapi.documents('api::onboarding-copy.onboarding-copy').findFirst({
           status: 'published',
         }),
@@ -173,7 +203,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) =>
 
       const body: OnboardingResponse = {
         steps,
-        plans: plans.map(toPlan),
+        plans: plans.map(toPlan).sort(byBillingLength),
         copy: toCopy(copy),
       };
 

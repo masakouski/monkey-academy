@@ -6,7 +6,14 @@ import {
   type FunctionUrlResult,
 } from '../shared/http.js';
 import { log } from '../shared/log.js';
-import { buildSessionParams, parseAllowList, resolveReturnBase, validateRequest } from './request.js';
+import {
+  buildSessionParams,
+  parseAllowList,
+  parseGiftCoupons,
+  resolveReturnBase,
+  validateRequest,
+  type GiftTier,
+} from './request.js';
 import { getStripe } from './stripe-client.js';
 
 export { buildSessionParams, resolveReturnBase, validateRequest } from './request.js';
@@ -17,6 +24,8 @@ type Config = {
   webUrl: string;
   /** Optional: browser origins whose own URL may be used as success/cancel base. */
   allowedOrigins: Set<string>;
+  /** Optional: gift tier → Stripe coupon id. Empty → any request with a giftTier is rejected. */
+  giftCoupons: Map<GiftTier, string>;
 };
 
 /** Reads env per invocation (cheap) so a misconfiguration is reported, not thrown at import. */
@@ -25,6 +34,7 @@ function readConfig(): Config | { missing: string[] } {
   const allowedPriceIds = parseAllowList(process.env.ALLOWED_PRICE_IDS);
   const webUrl = process.env.WEB_URL ?? '';
   const allowedOrigins = parseAllowList(process.env.ALLOWED_ORIGINS);
+  const giftCoupons = parseGiftCoupons(process.env.GIFT_COUPONS);
 
   const missing: string[] = [];
   if (!stripeSecretParam) missing.push('STRIPE_SECRET_PARAM');
@@ -32,7 +42,7 @@ function readConfig(): Config | { missing: string[] } {
   if (!webUrl) missing.push('WEB_URL');
   return missing.length
     ? { missing }
-    : { stripeSecretParam, allowedPriceIds, webUrl, allowedOrigins };
+    : { stripeSecretParam, allowedPriceIds, webUrl, allowedOrigins, giftCoupons };
 }
 
 /**
@@ -72,10 +82,20 @@ export async function handler(event: FunctionUrlEvent): Promise<FunctionUrlResul
     return json(400, { error: 'invalid_request' });
   }
 
-  const { priceId } = parsed.value;
+  const { priceId, giftTier } = parsed.value;
   if (!config.allowedPriceIds.has(priceId)) {
     log('warn', 'checkout.invalid_price', { requestId });
     return json(400, { error: 'invalid_price' });
+  }
+
+  // The client only names the tier; the coupon comes from the server-side allow-list.
+  let giftCoupon: string | undefined;
+  if (giftTier !== undefined) {
+    giftCoupon = config.giftCoupons.get(giftTier);
+    if (!giftCoupon) {
+      log('warn', 'checkout.unknown_gift_tier', { requestId, giftTier });
+      return json(400, { error: 'invalid_request' });
+    }
   }
 
   try {
@@ -84,6 +104,7 @@ export async function handler(event: FunctionUrlEvent): Promise<FunctionUrlResul
       buildSessionParams(
         parsed.value,
         resolveReturnBase(event.headers?.origin, config.allowedOrigins, config.webUrl),
+        giftCoupon,
       ),
     );
     if (!session.url) {
@@ -91,7 +112,7 @@ export async function handler(event: FunctionUrlEvent): Promise<FunctionUrlResul
       log('error', 'checkout.session_without_url', { requestId, sessionId: session.id });
       return json(500, { error: 'internal' });
     }
-    log('info', 'checkout.session_created', { requestId, sessionId: session.id, priceId });
+    log('info', 'checkout.session_created', { requestId, sessionId: session.id, priceId, giftTier });
     return json(200, { url: session.url });
   } catch (err) {
     log('error', 'checkout.create_session_failed', { requestId, ...errorFields(err) });

@@ -39,6 +39,8 @@ export async function startCheckout(request: CheckoutRequest): Promise<string> {
     funnelUserId: request.funnelUserId,
     marketingConsent: request.marketingConsent === true,
   };
+  // Only the tier travels; the server maps it to a coupon through its own allow-list.
+  if (request.giftTier === 10 || request.giftTier === 15 || request.giftTier === 20) body.giftTier = request.giftTier;
   let res: Response;
   try {
     res = await fetch(endpoint, {

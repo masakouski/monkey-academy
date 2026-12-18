@@ -1,0 +1,116 @@
+.wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  text-align: center;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.title {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.subtitle {
+  color: var(--color-ink-muted);
+}
+
+.boxButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.boxButton:hover .tapLabel {
+  background: var(--color-primary-hover);
+}
+
+.boxButton:active {
+  transform: scale(0.98);
+}
+
+.tapLabel {
+  min-height: var(--tap-target);
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-primary-ink);
+  font-weight: var(--font-weight-bold);
+  box-shadow: var(--shadow-raised);
+}
+
+/* Same footprint as the button so nothing jumps when it opens. */
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-4) var(--space-6) calc(var(--space-4) + var(--tap-target) + var(--space-3));
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 4rem;
+}
+
+.resultTitle {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.resultText {
+  color: var(--color-ink-muted);
+}
+
+/* After a fresh open the result follows the lid; on a revisit it is simply there. */
+.result[data-animate],
+.footer[data-animate] {
+  animation: rise 400ms var(--easing) 450ms both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boxButton:active {
+    transform: none;
+  }
+
+  /* Fade only, with a real duration (opacity is fine for reduced motion). */
+  .result[data-animate],
+  .footer[data-animate] {
+    animation: fade 300ms linear 200ms both;
+    animation-duration: 300ms !important;
+  }
+}

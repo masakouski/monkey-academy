@@ -9,9 +9,22 @@ const COPY_KEYS = [
   'ctaLabel',
   'successTitle',
   'successText',
+  'successAppCtaLabel',
+  'demoEndTitle',
+  'demoEndText',
+  'giftTitle',
+  'giftSubtitle',
+  'giftTapLabel',
+  'giftResultTitle',
+  'giftResultText',
+  'giftCtaLabel',
 ];
 
-const INFO_KEYS = ['statValue', 'statLabel', 'body', 'baselineLabel', 'withPlanLabel', 'footnote'];
+const INFO_KEYS = ['statValue', 'statLabel', 'body', 'footnote'];
+/** Chart legend texts: required for the mood chart only (the pictogram has no legend). */
+const CHART_KEYS = ['baselineLabel', 'withPlanLabel'];
+const VISUALS = ['moodChart', 'pictogram'];
+const PERIODS = ['month', 'quarter', 'year'];
 const EMAIL_KEYS = ['placeholder', 'privacyNote'];
 const SLUG = /^[a-z][a-zA-Z0-9]{0,31}$/;
 
@@ -56,6 +69,13 @@ function checkSteps(steps, problems) {
       }
     } else if (s.type === 'info') {
       for (const key of INFO_KEYS) if (!isText(s[key])) problems.push(`${at}.${key}: missing`);
+      if (!VISUALS.includes(s.visual)) {
+        problems.push(`${at}.visual: must be ${VISUALS.join('|')}`);
+      } else if (s.visual === 'moodChart') {
+        for (const key of CHART_KEYS) if (!isText(s[key])) problems.push(`${at}.${key}: missing`);
+      } else if (!Number.isInteger(s.pictogramFilled) || s.pictogramFilled < 0 || s.pictogramFilled > 10) {
+        problems.push(`${at}.pictogramFilled: must be an integer 0–10`);
+      }
     } else if (s.type === 'email') {
       emails++;
       for (const key of EMAIL_KEYS) if (!isText(s[key])) problems.push(`${at}.${key}: missing`);
@@ -91,6 +111,9 @@ export function checkOnboarding(data) {
       if (!isObject(p)) return problems.push(`${at}: not an object`);
       if (!isText(p.name)) problems.push(`${at}.name: missing`);
       if (!isText(p.priceLabel)) problems.push(`${at}.priceLabel: missing`);
+      if (!PERIODS.includes(p.period)) problems.push(`${at}.period: must be ${PERIODS.join('|')}`);
+      if (!Number.isInteger(p.priceAmount) || p.priceAmount <= 0) problems.push(`${at}.priceAmount: must be a positive integer (minor units)`);
+      if (typeof p.currency !== 'string' || !/^[a-z]{3}$/.test(p.currency)) problems.push(`${at}.currency: must be a lower-case ISO code`);
       const id = p.stripePriceId;
       if (typeof id !== 'string' || !id.startsWith('price_')) {
         problems.push(`${at}.stripePriceId: must start with "price_"`);

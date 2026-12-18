@@ -5,7 +5,7 @@
     "singularName": "onboarding-copy",
     "pluralName": "onboarding-copies",
     "displayName": "Onboarding Copy",
-    "description": "Screen titles, paywall texts and the email step"
+    "description": "Screen titles, paywall, gift, success and demo-end texts and the email step"
   },
   "options": { "draftAndPublish": true },
   "pluginOptions": {},
@@ -22,6 +22,15 @@
     "emailSubtitle": { "type": "text" },
     "emailPlaceholder": { "type": "string" },
     "emailMarketingConsentLabel": { "type": "string" },
-    "emailPrivacyNote": { "type": "text" }
+    "emailPrivacyNote": { "type": "text" },
+    "successAppCtaLabel": { "type": "string" },
+    "demoEndTitle": { "type": "string" },
+    "demoEndText": { "type": "text" },
+    "giftTitle": { "type": "string" },
+    "giftSubtitle": { "type": "string" },
+    "giftTapLabel": { "type": "string" },
+    "giftResultTitle": { "type": "string" },
+    "giftResultText": { "type": "text" },
+    "giftCtaLabel": { "type": "string" }
   }
 }

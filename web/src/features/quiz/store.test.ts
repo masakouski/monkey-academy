@@ -10,13 +10,43 @@ describe('quiz store', () => {
     localStorage.clear();
   });
 
-  it('starts at step 0 with no answers, no email, consent off and no plan', () => {
+  it('starts at step 0 with no answers, no email, consent off, no plan and no gift', () => {
     expect(get()).toMatchObject({
       step: 0,
       answers: {},
       email: '',
       marketingConsent: false,
       selectedPlanId: null,
+      giftTier: null,
+    });
+  });
+
+  describe('setGiftTier', () => {
+    it('stores the first tier and never re-rolls', () => {
+      get().setGiftTier(15);
+      get().setGiftTier(20);
+      expect(get().giftTier).toBe(15);
+    });
+
+    it('ignores values outside the tier list', () => {
+      get().setGiftTier(50 as never);
+      expect(get().giftTier).toBeNull();
+    });
+
+    it('is persisted and cleared by reset', () => {
+      get().setGiftTier(20);
+      expect(JSON.parse(localStorage.getItem(QUIZ_STORAGE_KEY) ?? '{}').state.giftTier).toBe(20);
+      get().reset();
+      expect(get().giftTier).toBeNull();
+    });
+
+    it('rehydrates the stored tier, dropping a tampered one', async () => {
+      localStorage.setItem(QUIZ_STORAGE_KEY, JSON.stringify({ version: 3, state: { giftTier: 20 } }));
+      await useQuiz.persist.rehydrate();
+      expect(get().giftTier).toBe(20);
+      localStorage.setItem(QUIZ_STORAGE_KEY, JSON.stringify({ version: 3, state: { giftTier: 90 } }));
+      await useQuiz.persist.rehydrate();
+      expect(get().giftTier).toBeNull();
     });
   });
 
@@ -109,7 +139,7 @@ describe('quiz store', () => {
     });
   });
 
-  it('persists data (not actions) to localStorage with version 2', () => {
+  it('persists data (not actions) to localStorage with version 3', () => {
     get().answer('age', ['adult']);
     get().setEmail('kim@example.com');
     get().next();
@@ -122,6 +152,7 @@ describe('quiz store', () => {
       marketingConsent: false,
       funnelUserId: get().funnelUserId,
       selectedPlanId: null,
+      giftTier: null,
     });
   });
 });
@@ -165,6 +196,28 @@ describe('persist migration v1 → v2', () => {
     );
     await useQuiz.persist.rehydrate();
     expect(get().funnelUserId).toMatch(UUID);
+  });
+});
+
+describe('persist migration → v3', () => {
+  it('v2 → v3 keeps everything and adds giftTier: null', () => {
+    const v2 = { step: 4, answers: { species: ['capuchin'] }, email: 'kim@example.com', selectedPlanId: 'p' };
+    expect(migrateQuizState(v2, 2)).toEqual({ ...v2, giftTier: null });
+  });
+
+  it('v1 still migrates all the way (slug keys, new id, no gift)', () => {
+    const migrated = migrateQuizState({ step: 2, answers: { '1': ['marmoset'] } }, 1);
+    expect(migrated).toMatchObject({ step: 0, answers: { species: ['marmoset'] }, giftTier: null });
+    expect(migrated.funnelUserId).toMatch(UUID);
+  });
+
+  it('rehydrates a stored v2 entry through the store', async () => {
+    localStorage.setItem(
+      QUIZ_STORAGE_KEY,
+      JSON.stringify({ version: 2, state: { step: 3, answers: { species: ['chimpanzee'] }, email: 'a@b.co' } }),
+    );
+    await useQuiz.persist.rehydrate();
+    expect(get()).toMatchObject({ step: 3, answers: { species: ['chimpanzee'] }, email: 'a@b.co', giftTier: null });
   });
 });
 

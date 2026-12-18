@@ -82,16 +82,22 @@ export function MoodChart({ baselineLabel, withPlanLabel, ariaLabel, footnote }:
         <Face at={baselineEnd} mood="neutral" />
         <Face at={planEnd} mood="happy" />
       </svg>
-      <ul className={styles.legend}>
-        <li>
-          <span className={`${styles.swatch} ${styles.swatchPlan}`} />
-          {withPlanLabel}
-        </li>
-        <li>
-          <span className={`${styles.swatch} ${styles.swatchBaseline}`} />
-          {baselineLabel}
-        </li>
-      </ul>
+      {(withPlanLabel || baselineLabel) && (
+        <ul className={styles.legend}>
+          {withPlanLabel && (
+            <li>
+              <span className={`${styles.swatch} ${styles.swatchPlan}`} />
+              {withPlanLabel}
+            </li>
+          )}
+          {baselineLabel && (
+            <li>
+              <span className={`${styles.swatch} ${styles.swatchBaseline}`} />
+              {baselineLabel}
+            </li>
+          )}
+        </ul>
+      )}
       <figcaption className={styles.footnote}>{footnote}</figcaption>
     </figure>
   );

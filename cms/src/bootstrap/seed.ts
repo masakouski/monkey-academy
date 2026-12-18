@@ -109,18 +109,34 @@ export const QUESTIONS: SeedQuestion[] = [
   },
 ];
 
-export const INFO_SCREENS = [
-  {
-    order: 65,
-    title: 'Monkeys on a plan are happier',
-    statValue: '+15%',
-    statLabel: 'happier after 8 weeks of daily lessons',
-    body: 'A few minutes of practice every day turns chaos into routine. Monkeys love knowing what comes next, and their mood climbs week after week.',
-    baselineLabel: 'Without a plan',
-    withPlanLabel: 'With Monkey Academy',
-    footnote: 'Illustrative data. Monkey Academy is a demo app.',
-  },
-];
+/** Info screens share the order space with questions; `visual` picks what the web app draws. */
+export const EMPATHY_SCREEN = {
+  order: 62,
+  title: "You're not alone",
+  statValue: '7 in 10',
+  statLabel: 'monkey owners deal with the same chaos',
+  body: "Mischief is how clever monkeys test their world. It's a phase, not a verdict, and it responds to training.",
+  baselineLabel: '',
+  withPlanLabel: '',
+  footnote: 'Illustrative data. Monkey Academy is a demo app.',
+  visual: 'pictogram' as const,
+  pictogramFilled: 7,
+};
+
+export const MOOD_CHART_SCREEN = {
+  order: 75,
+  title: 'Monkeys on a plan are happier',
+  statValue: '+15%',
+  statLabel: 'happier after 8 weeks of daily lessons',
+  body: 'A few minutes of practice every day turns chaos into routine. Monkeys love knowing what comes next, and their mood climbs week after week.',
+  baselineLabel: 'Without a plan',
+  withPlanLabel: 'With Monkey Academy',
+  footnote: 'Illustrative data. Monkey Academy is a demo app.',
+  visual: 'moodChart' as const,
+  pictogramFilled: null,
+};
+
+export const INFO_SCREENS = [EMPATHY_SCREEN, MOOD_CHART_SCREEN];
 
 /** Email step fields, stored on the onboarding-copy single type (one email step per funnel). */
 export const EMAIL_COPY = {
@@ -132,32 +148,64 @@ export const EMAIL_COPY = {
   emailPrivacyNote: 'We never share your email. You can unsubscribe at any time.',
 };
 
+/** The 3-month plan; also created by upgrade-v3 (with the real price ID from env) on an existing DB. */
+export const QUARTER_PLAN = {
+  name: 'Quarterly Coconut',
+  priceLabel: '$24.99',
+  period: 'quarter' as const,
+  priceAmount: 2499,
+  currency: 'usd',
+  stripePriceId: 'price_REPLACE_QUARTER',
+  highlighted: true,
+  features: ['Everything in Monthly', 'Weekly progress report', 'Save 17% vs monthly'],
+};
+
 const PLANS = [
   {
     name: 'Monthly Banana',
     priceLabel: '$9.99',
     period: 'month' as const,
+    priceAmount: 999,
+    currency: 'usd',
     stripePriceId: 'price_REPLACE_MONTH',
     highlighted: false,
     features: ['Personal training plan', '5-minute daily lessons', 'Progress tracker'],
   },
+  QUARTER_PLAN,
   {
     name: 'Yearly Jungle',
     priceLabel: '$59.99',
     period: 'year' as const,
+    priceAmount: 5999,
+    currency: 'usd',
     stripePriceId: 'price_REPLACE_YEAR',
-    highlighted: true,
+    highlighted: false,
     features: [
-      'Everything in Monthly',
-      'Save 50% vs monthly',
+      'Everything in Quarterly',
+      'Weekly live Q&A with trainers',
       'Bonus trick library',
-      'Chat with a primate coach',
+      'Save 50% vs monthly',
     ],
   },
 ];
 
+/** Gift box (/gift), "Download the app" on /success and the demo-end page (/app). Filled by upgrade-v3 when empty. */
+export const GIFT_AND_DEMO_COPY = {
+  successAppCtaLabel: 'Download the app',
+  demoEndTitle: 'Thanks for trying the demo!',
+  demoEndText:
+    'Monkey Academy is a demo of a possible onboarding funnel, not a real app.\nIn a real product, you would now install the app, sign in with the same email using a one-time code, and find your paid plan and quiz answers already there.',
+  giftTitle: 'A little gift before your plan',
+  giftSubtitle: 'Monkeys love surprises. So do we.',
+  giftTapLabel: 'Tap to open',
+  giftResultTitle: 'You unlocked {percent} off your first payment',
+  giftResultText: 'Your discount is saved and applied on the next screen.',
+  giftCtaLabel: 'Claim my discount',
+};
+
 const COPY = {
   ...EMAIL_COPY,
+  ...GIFT_AND_DEMO_COPY,
   quizTitle: "Let's get to know your monkey",
   loadingTitle: 'Building a plan for your monkey…',
   paywallTitle: 'Your monkey training plan is ready',
@@ -171,7 +219,7 @@ const COPY = {
 
 /**
  * Seeds and publishes onboarding content. Runs only when SEED=true and the content tables are empty,
- * so restarts never duplicate data. An existing v1 DB is brought up to date by upgrade-v2.ts instead.
+ * so restarts never duplicate data. An existing DB is brought up to date by upgrade-v2.ts / upgrade-v3.ts instead.
  */
 export const seed = async (strapi: Core.Strapi) => {
   if (process.env.SEED !== 'true') return;

@@ -3,6 +3,7 @@ config:
   monkey-academy:allowedPriceIds:
     - price_1UkiWY10SXlVtqspfqu3B4iU
     - price_1UkiWY10SXlVtqsphlrbirAW
+    - price_1Uo0zt10SXlVtqspzPmLbz6c
   monkey-academy:stripeSecretKey:
     secure: AAABABSOEh0iFAG2hsEyC0tMZ1KZ2QrHYd3BGmOqG3FhIdFcxYGvZUhwck9+mC2nST3QLepMKybdbK3UJ3R/PviFhujUi8XOLZDjHGrKdVZBHnLWvGMfxFtQKIUx4hJROSBlvUPYSpuZpXkfE6kzjBF2Gb7npONtmygYgr1OQpR/OFfNb/zrpmJyLw==
   monkey-academy:jiraEmail:
@@ -18,3 +19,7 @@ config:
     - http://localhost:5173
     - https://monkey-academy-iota.vercel.app
   monkey-academy:webUrl: https://monkey-academy-iota.vercel.app
+  monkey-academy:giftCoupons:
+    "10": monkey-gift-10
+    "15": monkey-gift-15
+    "20": monkey-gift-20

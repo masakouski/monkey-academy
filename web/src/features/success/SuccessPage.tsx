@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useOnboarding } from '../../shared/api/useOnboarding';
+import { Button } from '../../shared/ui/Button';
 import { Screen } from '../../shared/ui/Screen';
 import { selectReset, useQuiz } from '../quiz/store';
 import styles from './SuccessPage.module.css';
@@ -8,6 +9,7 @@ import styles from './SuccessPage.module.css';
 const FALLBACK = {
   successTitle: 'Welcome to Monkey Academy!',
   successText: 'Thanks for subscribing. Your first lesson is on its way.',
+  successAppCtaLabel: 'Download the app',
 };
 
 /**
@@ -17,6 +19,7 @@ export function SuccessPage() {
   const reset = useQuiz(selectReset);
   const onboarding = useOnboarding();
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const navigate = useNavigate();
   const copy = onboarding.data?.copy ?? FALLBACK;
 
   useEffect(() => {
@@ -34,6 +37,9 @@ export function SuccessPage() {
           {copy.successTitle}
         </h1>
         <p className={styles.text}>{copy.successText}</p>
+        <div className={styles.cta}>
+          <Button onClick={() => navigate('/app')}>{copy.successAppCtaLabel || FALLBACK.successAppCtaLabel}</Button>
+        </div>
         <Link to="/" className={styles.link}>
           Back to start
         </Link>

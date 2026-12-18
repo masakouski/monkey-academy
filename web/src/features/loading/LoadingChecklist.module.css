@@ -1,0 +1,90 @@
+/* Left-aligned column (icon, then text); the block itself is centred by the page. */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  text-align: left;
+  font-size: var(--font-size-sm);
+  color: var(--color-ink-muted);
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 1.25rem auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  transition: color var(--duration-base) var(--easing);
+}
+
+.item[data-state='pending'] {
+  opacity: 0.6;
+}
+
+.item[data-state='done'] {
+  color: var(--color-ink);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+}
+
+.item[data-state='active'] .spinner {
+  animation: spin 800ms linear infinite;
+}
+
+.item[data-state='pending'] .spinner {
+  border-top-color: var(--color-border);
+}
+
+.check {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  animation: pop var(--duration-base) var(--easing) both;
+}
+
+.checkBg {
+  fill: var(--color-primary);
+}
+
+.checkMark {
+  fill: none;
+  stroke: var(--color-primary-ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item[data-state='active'] .spinner,
+  .check {
+    animation: none;
+  }
+}

@@ -28,9 +28,11 @@ type InfoStep = {
   statValue: string;         // "+15%"
   statLabel: string;         // "happier after 8 weeks"
   body: string;
-  baselineLabel: string;     // chart series: "Without a plan"
-  withPlanLabel: string;     // chart series: "With Monkey Academy"
+  baselineLabel: string;     // chart series: "Without a plan" (may be "" when visual is pictogram)
+  withPlanLabel: string;     // chart series: "With Monkey Academy" (may be "" when visual is pictogram)
   footnote: string;          // "Illustrative data…" — the app is fictional, the number must say so
+  visual: 'moodChart' | 'pictogram';
+  pictogramFilled: number | null;  // 0–10, pictogram only: how many of 10 monkey heads are filled
 };
 
 type EmailStep = {
@@ -49,9 +51,11 @@ type Plan = {
   documentId: string;
   name: string;
   priceLabel: string;        // e.g. "$9.99"
-  period: 'month' | 'year';
+  period: 'month' | 'quarter' | 'year';   // quarter = 3 months
+  priceAmount: number;       // minor units (cents), e.g. 2499
+  currency: string;          // ISO 4217, lower case, e.g. "usd"
   stripePriceId: string;     // must start with "price_"
-  highlighted: boolean;
+  highlighted: boolean;      // exactly one: the "Most popular" plan (seed: quarter)
   features: string[];        // stored as JSON in Strapi
 };
 
@@ -63,11 +67,20 @@ type OnboardingCopy = {
   ctaLabel: string;
   successTitle: string;
   successText: string;
+  successAppCtaLabel: string;   // "Download the app" → /app
+  demoEndTitle: string;         // /app page
+  demoEndText: string;          // /app page, may contain line breaks
+  giftTitle: string;            // /gift page, before the paywall
+  giftSubtitle: string;
+  giftTapLabel: string;         // "Tap to open"
+  giftResultTitle: string;      // contains {percent}, e.g. "You unlocked {percent} off your first payment"
+  giftResultText: string;
+  giftCtaLabel: string;         // "Claim my discount"
 };
 
 type OnboardingResponse = {
   steps: Step[];             // sorted by order asc, published only
-  plans: Plan[];
+  plans: Plan[];             // sorted by billing length: month, quarter, year
   copy: OnboardingCopy;
 };
 ```
@@ -82,12 +95,15 @@ Seed step order and slugs:
 | 40 | question | `age` | single | `baby`, `youngster`, `adult`, `elder` |
 | 50 | question | `temperament` | single | `calm`, `playful`, `stubborn`, `shy` |
 | 60 | question | `problems` | multi | (seed values) |
-| 65 | info | — | — | "+15% happier" chart |
+| 62 | info | — | — | empathy: "7 in 10", visual `pictogram`, 7 filled |
 | 70 | question | `goals` | multi | (seed values) |
+| 75 | info | — | — | "+15% happier", visual `moodChart` |
 | 80 | question | `dailyTime` | single | `5`, `10`, `15`, `20plus` |
 | 90 | email | — | — | — |
 
 Progress bar counts question and email steps (9 in the seed); info steps are not counted.
+
+Routes after the steps: `/loading` → `/gift` → `/paywall` → Stripe → `/success` → `/app` (demo end).
 
 ## `POST {CHECKOUT_URL}` (Lambda `checkout`, Function URL)
 
@@ -99,18 +115,19 @@ type CheckoutRequest = {
   email: string;                         // required, trimmed, ≤ 254 chars, x@y.z shape
   funnelUserId: string;                  // UUID, generated in the browser, persisted
   marketingConsent: boolean;
+  giftTier?: 10 | 15 | 20;               // won on /gift; server maps it to a coupon via an allow-list
 };
 ```
 Response 200: `{ url: string }` (Stripe Checkout URL).
 Response 400: `{ error: 'invalid_request' | 'invalid_price' }`. 500: `{ error: 'internal' }`.
 
-Stripe session: `customer_email = email` (prefilled on Stripe's page), `client_reference_id = funnelUserId`.
+Stripe session: `customer_email = email` (prefilled on Stripe's page), `client_reference_id = funnelUserId`, and with a `giftTier`: `discounts: [{ coupon }]` where the coupon comes from the `GIFT_COUPONS` allow-list (`10:monkey-gift-10,15:monkey-gift-15,20:monkey-gift-20`; percent off, `duration: once`). Any other `giftTier` value → 400 `invalid_request`.
 
-Stripe session metadata (strings, ≤500 chars each, empty values omitted), mapped **by slug**: `monkey` ← `species`, `sex`, `name`, `age`, `temperament`, `problems` (comma-joined), `goals` (comma-joined), `dailyTime`, `consent` (`"true"`/`"false"`). Unknown slugs are ignored. **The email never goes into metadata, logs or Jira.**
+Stripe session metadata (strings, ≤500 chars each, empty values omitted), mapped **by slug**: `monkey` ← `species`, `sex`, `name`, `age`, `temperament`, `problems` (comma-joined), `goals` (comma-joined), `dailyTime`, `consent` (`"true"`/`"false"`), `giftTier` (`"10"`/`"15"`/`"20"`, only when present). Unknown slugs are ignored. **The email never goes into metadata, logs or Jira.**
 
 ## Stripe webhook → Jira
 
-Event: `checkout.session.completed` with `payment_status === 'paid'`. Jira issue: project `MONK`, issuetype `Task`, summary `New subscriber: <monkey>, goals: <goals>`, labels `['stripe-<event.id>']` (+ `demo` in prod). Description (ADF) lists the metadata fields present (name, species, sex, age, temperament, problems, goals, daily time, consent) and the Stripe customer ID; no email.
+Event: `checkout.session.completed` with `payment_status === 'paid'`. Jira issue: project `MONK`, issuetype `Task`, summary `New subscriber: <monkey>, goals: <goals>`, labels `['stripe-<event.id>']` (+ `demo` in prod). Description (ADF) lists the metadata fields present (name, species, sex, age, temperament, problems, goals, daily time, consent, gift discount `<tier>%` when `giftTier` is present) and the Stripe customer ID; no email. A valid `giftTier` that is missing from `GIFT_COUPONS` (env unset or partial) → 400 `invalid_request`, before any Stripe call.
 
 Signature is verified with the webhook signing secret only (static `Stripe.webhooks.constructEvent`); the webhook has no Stripe secret key.
 

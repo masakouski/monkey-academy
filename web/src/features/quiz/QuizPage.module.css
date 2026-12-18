@@ -1,11 +1,39 @@
+/*
+ * [Back][bar][counter] as a 3-column grid with equal fixed side columns, so the bar sits in the
+ * exact centre of the screen whatever the Back button and the counter measure. Back keeps its column
+ * (invisible) on step 1; on info steps the bar and counter columns stay empty.
+ */
 .nav {
+  display: grid;
+  grid-template-columns: var(--header-side-width) minmax(0, 1fr) var(--header-side-width);
+  align-items: center;
+  column-gap: var(--space-2);
+  min-height: var(--tap-target);
+}
+
+.side {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  min-width: 0;
+}
+
+.sideEnd {
+  justify-content: flex-end;
+}
+
+.center {
+  min-width: 0;
 }
 
 .hiddenBack {
   visibility: hidden;
+}
+
+.count {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .eyebrow {
@@ -13,9 +41,4 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   color: var(--color-primary);
-}
-
-/* Keeps the Back button on the left when the progress bar is hidden (info steps). */
-.spacer {
-  flex: 1;
 }

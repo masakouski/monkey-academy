@@ -157,15 +157,17 @@
     },
     {
       "type": "info",
-      "documentId": "twgps7ux66up8p4k5zf0zrtj",
-      "order": 65,
-      "title": "Monkeys on a plan are happier",
-      "statValue": "+15%",
-      "statLabel": "happier after 8 weeks of daily lessons",
-      "body": "A few minutes of practice every day turns chaos into routine. Monkeys love knowing what comes next, and their mood climbs week after week.",
-      "baselineLabel": "Without a plan",
-      "withPlanLabel": "With Monkey Academy",
-      "footnote": "Illustrative data. Monkey Academy is a demo app."
+      "documentId": "z25he81xzalh6jxg3w7cc5od",
+      "order": 62,
+      "title": "You're not alone",
+      "statValue": "7 in 10",
+      "statLabel": "monkey owners deal with the same chaos",
+      "body": "Mischief is how clever monkeys test their world. It's a phase, not a verdict, and it responds to training.",
+      "baselineLabel": "",
+      "withPlanLabel": "",
+      "footnote": "Illustrative data. Monkey Academy is a demo app.",
+      "visual": "pictogram",
+      "pictogramFilled": 7
     },
     {
       "type": "question",
@@ -202,6 +204,20 @@
         }
       ],
       "placeholder": null
+    },
+    {
+      "type": "info",
+      "documentId": "twgps7ux66up8p4k5zf0zrtj",
+      "order": 75,
+      "title": "Monkeys on a plan are happier",
+      "statValue": "+15%",
+      "statLabel": "happier after 8 weeks of daily lessons",
+      "body": "A few minutes of practice every day turns chaos into routine. Monkeys love knowing what comes next, and their mood climbs week after week.",
+      "baselineLabel": "Without a plan",
+      "withPlanLabel": "With Monkey Academy",
+      "footnote": "Illustrative data. Monkey Academy is a demo app.",
+      "visual": "moodChart",
+      "pictogramFilled": null
     },
     {
       "type": "question",
@@ -250,6 +266,8 @@
       "name": "Monthly Banana",
       "priceLabel": "$9.99",
       "period": "month",
+      "priceAmount": 999,
+      "currency": "usd",
       "stripePriceId": "price_1UkiWY10SXlVtqspfqu3B4iU",
       "highlighted": false,
       "features": [
@@ -259,12 +277,29 @@
       ]
     },
     {
+      "documentId": "vifeufrhkz689k0gt5mq1knu",
+      "name": "Quarterly Coconut",
+      "priceLabel": "$24.99",
+      "period": "quarter",
+      "priceAmount": 2499,
+      "currency": "usd",
+      "stripePriceId": "price_1Uo0zt10SXlVtqspzPmLbz6c",
+      "highlighted": true,
+      "features": [
+        "Everything in Monthly",
+        "Weekly progress report",
+        "Save 17% vs monthly"
+      ]
+    },
+    {
       "documentId": "jxwz8jooh2ltms3z8behcfgm",
       "name": "Yearly Jungle",
       "priceLabel": "$59.99",
       "period": "year",
+      "priceAmount": 5999,
+      "currency": "usd",
       "stripePriceId": "price_1UkiWY10SXlVtqsphlrbirAW",
-      "highlighted": true,
+      "highlighted": false,
       "features": [
         "Everything in Monthly",
         "Save 50% vs monthly",
@@ -280,6 +315,15 @@
     "paywallSubtitle": "Short daily lessons tailored to your monkey’s age, habits and goals. Cancel anytime.",
     "ctaLabel": "Start training",
     "successTitle": "Welcome to Monkey Academy!",
-    "successText": "Your subscription is active. Check your inbox for the first lesson — and hide the bananas."
+    "successText": "Your subscription is active. Check your inbox for the first lesson — and hide the bananas.",
+    "successAppCtaLabel": "Download the app",
+    "demoEndTitle": "Thanks for trying the demo!",
+    "demoEndText": "Monkey Academy is a demo of a possible onboarding funnel, not a real app.\nIn a real product, you would now install the app, sign in with the same email using a one-time code, and find your paid plan and quiz answers already there.",
+    "giftTitle": "A little gift before your plan",
+    "giftSubtitle": "Monkeys love surprises. So do we.",
+    "giftTapLabel": "Tap to open",
+    "giftResultTitle": "You unlocked {percent} off your first payment",
+    "giftResultText": "Your discount is saved and applied on the next screen.",
+    "giftCtaLabel": "Claim my discount"
   }
 }

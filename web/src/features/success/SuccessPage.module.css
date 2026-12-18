@@ -37,8 +37,13 @@
   color: var(--color-ink-muted);
 }
 
+.cta {
+  width: 100%;
+  max-width: 20rem;
+  margin-top: var(--space-2);
+}
+
 .link {
-  margin-top: var(--space-4);
   color: var(--color-primary);
   font-weight: var(--font-weight-semibold);
 }

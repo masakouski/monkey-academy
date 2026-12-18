@@ -162,15 +162,17 @@
     },
     {
       "type": "info",
-      "documentId": "fixture-info-happier",
-      "order": 65,
-      "title": "Monkeys on a plan are happier",
-      "statValue": "+15%",
-      "statLabel": "happier after 8 weeks of daily lessons",
-      "body": "Short, regular practice turns chaos into routine. Owners who stick to a plan see the mood lift week by week.",
-      "baselineLabel": "Without a plan",
-      "withPlanLabel": "With Monkey Academy",
-      "footnote": "Illustrative data. Monkey Academy is a demo app."
+      "documentId": "fixture-info-not-alone",
+      "order": 62,
+      "title": "You're not alone",
+      "statValue": "7 in 10",
+      "statLabel": "monkey owners deal with the same chaos",
+      "body": "Mischief is how clever monkeys test their world. It's a phase, not a verdict, and it responds to training.",
+      "baselineLabel": "",
+      "withPlanLabel": "",
+      "footnote": "Illustrative data. Monkey Academy is a demo app.",
+      "visual": "pictogram",
+      "pictogramFilled": 7
     },
     {
       "type": "question",
@@ -212,6 +214,20 @@
         }
       ],
       "placeholder": null
+    },
+    {
+      "type": "info",
+      "documentId": "fixture-info-happier",
+      "order": 75,
+      "title": "Monkeys on a plan are happier",
+      "statValue": "+15%",
+      "statLabel": "happier after 8 weeks of daily lessons",
+      "body": "Short, regular practice turns chaos into routine. Owners who stick to a plan see the mood lift week by week.",
+      "baselineLabel": "Without a plan",
+      "withPlanLabel": "With Monkey Academy",
+      "footnote": "Illustrative data. Monkey Academy is a demo app.",
+      "visual": "moodChart",
+      "pictogramFilled": null
     },
     {
       "type": "question",
@@ -257,9 +273,11 @@
   "plans": [
     {
       "documentId": "fixture-plan-monthly",
-      "name": "Monthly",
+      "name": "1 month",
       "priceLabel": "$9.99",
       "period": "month",
+      "priceAmount": 999,
+      "currency": "usd",
       "stripePriceId": "price_fixture_monthly",
       "highlighted": false,
       "features": [
@@ -269,14 +287,31 @@
       ]
     },
     {
-      "documentId": "fixture-plan-yearly",
-      "name": "Yearly",
-      "priceLabel": "$59.99",
-      "period": "year",
-      "stripePriceId": "price_fixture_yearly",
+      "documentId": "fixture-plan-quarterly",
+      "name": "3 months",
+      "priceLabel": "$24.99",
+      "period": "quarter",
+      "priceAmount": 2499,
+      "currency": "usd",
+      "stripePriceId": "price_fixture_quarterly",
       "highlighted": true,
       "features": [
-        "Everything in Monthly",
+        "Everything in 1 month",
+        "Weekly progress report",
+        "Save 17% vs monthly"
+      ]
+    },
+    {
+      "documentId": "fixture-plan-yearly",
+      "name": "12 months",
+      "priceLabel": "$59.99",
+      "period": "year",
+      "priceAmount": 5999,
+      "currency": "usd",
+      "stripePriceId": "price_fixture_yearly",
+      "highlighted": false,
+      "features": [
+        "Everything in 3 months",
         "Weekly live Q&A with trainers",
         "Bonus trick library",
         "Save 50% vs monthly"
@@ -290,6 +325,15 @@
     "paywallSubtitle": "Ten-minute daily lessons shaped around your answers.",
     "ctaLabel": "Start my plan",
     "successTitle": "Welcome to Monkey Academy!",
-    "successText": "Your subscription is active. The first lesson is on its way to your inbox — bananas optional."
+    "successText": "Your subscription is active. The first lesson is on its way to your inbox — bananas optional.",
+    "successAppCtaLabel": "Download the app",
+    "demoEndTitle": "Thanks for trying the demo!",
+    "demoEndText": "Monkey Academy is a demo of a possible onboarding funnel, not a real app.\nIn a real product, you would now install the app, sign in with the same email using a one-time code, and find your paid plan and quiz answers already there.",
+    "giftTitle": "A little gift before your plan",
+    "giftSubtitle": "Monkeys love surprises. So do we.",
+    "giftTapLabel": "Tap to open",
+    "giftResultTitle": "You unlocked {percent} off your first payment",
+    "giftResultText": "Your discount is saved and applied on the next screen.",
+    "giftCtaLabel": "Claim my discount"
   }
 }

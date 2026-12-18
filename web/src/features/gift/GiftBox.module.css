@@ -1,0 +1,184 @@
+.box {
+  display: block;
+  width: 12rem;
+  height: auto;
+  overflow: visible;
+}
+
+.shadow {
+  fill: var(--color-chart-grid);
+}
+
+.paper {
+  fill: var(--color-primary);
+}
+
+.paperShade {
+  fill: var(--color-primary-hover);
+}
+
+.paperDark {
+  fill: var(--color-primary-hover);
+}
+
+.ribbon,
+.bow {
+  fill: var(--color-accent);
+}
+
+.knot {
+  fill: var(--color-gift-knot);
+}
+
+.glow {
+  fill: var(--color-accent-soft);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: glow 600ms var(--easing) both;
+}
+
+/* Gentle wobble with a pause, rocking on the bottom edge. */
+.box[data-state='closed'] {
+  transform-origin: 50% 95%;
+  animation: wobble 2400ms ease-in-out infinite;
+}
+
+.lid {
+  transform-box: view-box;
+  transform-origin: 80px 58px;
+}
+
+.box[data-state='opening'] .lid {
+  animation: lidOff 700ms cubic-bezier(0.3, 0.6, 0.4, 1) forwards;
+}
+
+.box[data-state='open'] .lid {
+  opacity: 0;
+}
+
+@keyframes wobble {
+  0%,
+  55%,
+  100% {
+    transform: rotate(0deg);
+  }
+  62% {
+    transform: rotate(-5deg);
+  }
+  70% {
+    transform: rotate(4deg);
+  }
+  78% {
+    transform: rotate(-3deg);
+  }
+  86% {
+    transform: rotate(1.5deg);
+  }
+}
+
+@keyframes lidOff {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  35% {
+    transform: translate(10px, -40px) rotate(12deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(70px, -110px) rotate(48deg);
+    opacity: 0;
+  }
+}
+
+@keyframes glow {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+
+/* Confetti: bits start at the box opening and fly out along --dx/--dy, spinning and fading. */
+.confetti {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.bit {
+  position: absolute;
+  width: 0.5rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  background: var(--color-accent);
+  opacity: 0;
+  animation: burst 1100ms cubic-bezier(0.2, 0.7, 0.3, 1) 150ms forwards;
+}
+
+.bit:nth-child(3n + 1) {
+  background: var(--color-leaf);
+}
+
+.bit:nth-child(3n + 2) {
+  background: var(--color-fur);
+  border-radius: 50%;
+  width: 0.5rem;
+  height: 0.5rem;
+}
+
+.bit:nth-child(1) { --dx: -110px; --dy: -70px; --rot: 220deg; }
+.bit:nth-child(2) { --dx: -80px; --dy: -120px; --rot: -180deg; }
+.bit:nth-child(3) { --dx: -40px; --dy: -140px; --rot: 300deg; }
+.bit:nth-child(4) { --dx: 0px; --dy: -150px; --rot: -240deg; }
+.bit:nth-child(5) { --dx: 40px; --dy: -135px; --rot: 200deg; }
+.bit:nth-child(6) { --dx: 85px; --dy: -115px; --rot: -320deg; }
+.bit:nth-child(7) { --dx: 115px; --dy: -60px; --rot: 260deg; }
+.bit:nth-child(8) { --dx: -130px; --dy: -20px; --rot: -200deg; }
+.bit:nth-child(9) { --dx: 130px; --dy: -15px; --rot: 180deg; }
+.bit:nth-child(10) { --dx: -60px; --dy: -95px; --rot: 340deg; }
+.bit:nth-child(11) { --dx: 60px; --dy: -90px; --rot: -280deg; }
+.bit:nth-child(12) { --dx: 20px; --dy: -110px; --rot: 160deg; }
+
+@keyframes burst {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), calc(var(--dy) + 40px)) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+
+/* Reduced motion: no wobble, no confetti; the lid simply fades away. */
+@media (prefers-reduced-motion: reduce) {
+  .box[data-state='closed'] {
+    animation: none;
+  }
+
+  /* Opacity only, so it may keep a real duration (the global reduced-motion rule would make it instant). */
+  .box[data-state='opening'] .lid {
+    animation: fadeOut 300ms linear forwards;
+    animation-duration: 300ms !important;
+  }
+
+  .glow {
+    animation: none;
+  }
+
+  .confetti {
+    display: none;
+  }
+}
+
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}

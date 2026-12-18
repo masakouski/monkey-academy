@@ -148,18 +148,29 @@ export function QuizPage() {
   return (
     <Screen
       header={
-        <div className={styles.nav}>
-          <Button
-            variant="ghost"
-            onClick={back}
-            disabled={index === 0}
-            className={index === 0 ? styles.hiddenBack : undefined}
-            aria-hidden={index === 0 || undefined}
-            tabIndex={index === 0 ? -1 : undefined}
-          >
-            ← Back
-          </Button>
-          {progress ? <ProgressBar current={progress.current} total={progress.total} /> : <span className={styles.spacer} />}
+        <div className={styles.nav} data-testid="quiz-header">
+          <div className={styles.side}>
+            <Button
+              variant="ghost"
+              onClick={back}
+              disabled={index === 0}
+              className={index === 0 ? styles.hiddenBack : undefined}
+              aria-hidden={index === 0 || undefined}
+              tabIndex={index === 0 ? -1 : undefined}
+            >
+              ← Back
+            </Button>
+          </div>
+          <div className={styles.center}>
+            {progress && <ProgressBar current={progress.current} total={progress.total} showCount={false} />}
+          </div>
+          <div className={`${styles.side} ${styles.sideEnd}`}>
+            {progress && (
+              <span className={styles.count} aria-hidden="true">
+                {progress.current}/{progress.total}
+              </span>
+            )}
+          </div>
         </div>
       }
       footer={

@@ -10,7 +10,17 @@ export type CheckoutRequest = {
   /** UUID generated in the browser; becomes the session's `client_reference_id`. */
   funnelUserId: string;
   marketingConsent: boolean;
+  /** Gift box tier won on /gift. Absent → no discount. The server maps it to a coupon (GIFT_COUPONS). */
+  giftTier?: GiftTier;
 };
+
+/** Gift box discount tiers, percent off the first payment (docs/contracts.md). */
+export const GIFT_TIERS = [10, 15, 20] as const;
+export type GiftTier = (typeof GIFT_TIERS)[number];
+
+function isGiftTier(value: unknown): value is GiftTier {
+  return typeof value === 'number' && (GIFT_TIERS as readonly number[]).includes(value);
+}
 
 export type ValidationResult =
   | { ok: true; value: CheckoutRequest }
@@ -56,7 +66,7 @@ export function validateRequest(rawBody: string): ValidationResult {
   }
   if (!isPlainObject(parsed)) return INVALID;
 
-  const { priceId, answers, email: rawEmail, funnelUserId, marketingConsent } = parsed;
+  const { priceId, answers, email: rawEmail, funnelUserId, marketingConsent, giftTier } = parsed;
   if (typeof priceId !== 'string' || priceId.length === 0) return INVALID;
   if (priceId.length > LIMITS.maxPriceIdLength) return INVALID;
   if (!isPlainObject(answers)) return INVALID;
@@ -66,6 +76,8 @@ export function validateRequest(rawBody: string): ValidationResult {
   if (email.length > LIMITS.maxEmailLength || !EMAIL_RE.test(email)) return INVALID;
   if (typeof funnelUserId !== 'string' || !UUID_RE.test(funnelUserId)) return INVALID;
   if (typeof marketingConsent !== 'boolean') return INVALID;
+  // Optional, but when sent it must be exactly the number 10, 15 or 20 ("15", 12, null → invalid).
+  if (giftTier !== undefined && !isGiftTier(giftTier)) return INVALID;
 
   const keys = Object.keys(answers);
   if (keys.length > LIMITS.maxAnswerKeys) return INVALID;
@@ -89,7 +101,9 @@ export function validateRequest(rawBody: string): ValidationResult {
     clean.name = [trimmed];
   }
 
-  return { ok: true, value: { priceId, answers: clean, email, funnelUserId, marketingConsent } };
+  const value: CheckoutRequest = { priceId, answers: clean, email, funnelUserId, marketingConsent };
+  if (giftTier !== undefined) value.giftTier = giftTier;
+  return { ok: true, value };
 }
 
 /** Parses `ALLOWED_PRICE_IDS` (comma-separated, whitespace tolerated). */
@@ -102,6 +116,27 @@ export function parseAllowList(raw: string | undefined): Set<string> {
   );
 }
 
+/**
+ * Parses `GIFT_COUPONS`: comma-separated `tier:couponId` pairs, e.g.
+ * `10:monkey-gift-10,15:monkey-gift-15,20:monkey-gift-20`. Whitespace is tolerated; malformed
+ * entries (unknown tier, missing/empty coupon id, no colon) are ignored. Later duplicates win.
+ * The coupon id is chosen here, by the server — the browser only names the tier.
+ */
+export function parseGiftCoupons(raw: string | undefined): Map<GiftTier, string> {
+  const coupons = new Map<GiftTier, string>();
+  for (const entry of (raw ?? '').split(',')) {
+    const sep = entry.indexOf(':');
+    if (sep < 0) continue;
+    const tierText = entry.slice(0, sep).trim();
+    const coupon = entry.slice(sep + 1).trim();
+    // Exact spelling only ("10", not "010" or "1e1").
+    const tier = GIFT_TIERS.find((t) => String(t) === tierText);
+    if (tier === undefined || coupon.length === 0 || /\s|:/.test(coupon)) continue;
+    coupons.set(tier, coupon);
+  }
+  return coupons;
+}
+
 /** Truncates to `max` characters without splitting a surrogate pair (emoji etc.). */
 export function truncate(value: string, max = METADATA_VALUE_MAX): string {
   if (value.length <= max) return value;
@@ -111,12 +146,12 @@ export function truncate(value: string, max = METADATA_VALUE_MAX): string {
 /**
  * Session metadata per contract, mapped by question slug: `monkey` ← `species`, then
  * `sex`, `name`, `age`, `temperament`, `problems`, `goals`, `dailyTime` (multi-selects
- * comma-joined), plus `consent` ("true"/"false"). Unknown slugs are ignored. Empty values
+ * comma-joined), plus `consent` ("true"/"false") and `giftTier` ("10"/"15"/"20", only when present). Unknown slugs are ignored. Empty values
  * are omitted — in Stripe an empty metadata value means "unset", so we don't send them.
  * The email is never put here (metadata shows up in the Dashboard, webhooks and Jira).
  */
 export function buildMetadata(
-  req: Pick<CheckoutRequest, 'answers' | 'marketingConsent'>,
+  req: Pick<CheckoutRequest, 'answers' | 'marketingConsent' | 'giftTier'>,
 ): Record<string, string> {
   const fields: Array<[name: string, slug: string]> = [
     ['monkey', 'species'],
@@ -134,6 +169,7 @@ export function buildMetadata(
     if (joined) metadata[name] = joined;
   }
   metadata.consent = String(req.marketingConsent);
+  if (req.giftTier !== undefined) metadata.giftTier = String(req.giftTier);
   return metadata;
 }
 
@@ -156,13 +192,19 @@ export function resolveReturnBase(
   return stripSlash(fallback);
 }
 
-/** Builds the Checkout Session params for a subscription. Pure. */
+/**
+ * Builds the Checkout Session params for a subscription. Pure.
+ * `giftCoupon` is the coupon id already resolved from the allow-list (never from the request);
+ * with it the session gets `discounts: [{ coupon }]`, without it no `discounts` key at all.
+ * Note: `allow_promotion_codes` is not set — Stripe rejects it together with `discounts`.
+ */
 export function buildSessionParams(
   req: CheckoutRequest,
   webUrl: string,
+  giftCoupon?: string,
 ): Stripe.Checkout.SessionCreateParams {
   const base = webUrl.replace(/\/+$/, '');
-  return {
+  const params: Stripe.Checkout.SessionCreateParams = {
     mode: 'subscription',
     line_items: [{ price: req.priceId, quantity: 1 }],
     // {CHECKOUT_SESSION_ID} is a Stripe template literal, substituted on redirect.
@@ -175,4 +217,6 @@ export function buildSessionParams(
     client_reference_id: req.funnelUserId,
     metadata: buildMetadata(req),
   };
+  if (giftCoupon) params.discounts = [{ coupon: giftCoupon }];
+  return params;
 }

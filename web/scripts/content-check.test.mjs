@@ -92,4 +92,38 @@ describe('checkOnboarding', () => {
       `steps[${data.steps.length - 1}].type: must be question|info|email`,
     ]);
   });
+
+  it('checks info visuals: chart legends only for moodChart, pictogramFilled 0–10', () => {
+    const data = clone();
+    const pic = data.steps.findIndex((s) => s.visual === 'pictogram');
+    const chart = data.steps.findIndex((s) => s.visual === 'moodChart');
+    expect(data.steps[pic].baselineLabel).toBe(''); // allowed: the pictogram has no legend
+    data.steps[pic].pictogramFilled = 11;
+    data.steps[chart].withPlanLabel = '';
+    expect(checkOnboarding(data)).toEqual([
+      `steps[${pic}].pictogramFilled: must be an integer 0–10`,
+      `steps[${chart}].withPlanLabel: missing`,
+    ]);
+    data.steps[chart].visual = 'pie';
+    expect(checkOnboarding(data)).toContain(`steps[${chart}].visual: must be moodChart|pictogram`);
+  });
+
+  it('checks plan period, amount and currency', () => {
+    const data = clone();
+    data.plans[0].period = 'week';
+    data.plans[1].priceAmount = 24.99;
+    data.plans[2].currency = 'USD';
+    expect(checkOnboarding(data)).toEqual([
+      'plans[0].period: must be month|quarter|year',
+      'plans[1].priceAmount: must be a positive integer (minor units)',
+      'plans[2].currency: must be a lower-case ISO code',
+    ]);
+  });
+
+  it('requires the gift and demo-end copy', () => {
+    const data = clone();
+    delete data.copy.giftResultTitle;
+    data.copy.demoEndText = '';
+    expect(checkOnboarding(data)).toEqual(['copy.demoEndText: missing', 'copy.giftResultTitle: missing']);
+  });
 });

@@ -352,6 +352,38 @@ describe('stripe-webhook handler', () => {
     ]);
   });
 
+  it('adds a "Gift discount" line when metadata.giftTier is present', async () => {
+    jiraResponses(
+      { status: 200, body: { issues: [] } },
+      { status: 201, body: { id: '1', key: 'MONK-10' } },
+    );
+    const res = await handler(
+      signedRequest(
+        stripeEventPayload('checkout.session.completed', { ...META, giftTier: '15' }, 'paid', {
+          customer: 'cus_test_9',
+          customer_email: CUSTOMER_EMAIL,
+          customer_details: { email: CUSTOMER_EMAIL },
+        }),
+      ),
+    );
+    expect(res.statusCode).toBe(200);
+    const lines = descriptionLines();
+    expect(lines).toContain('Gift discount: 15%');
+    expect(lines.indexOf('Gift discount: 15%')).toBe(lines.indexOf('Marketing consent: true') + 1);
+    const createBody = fetchMock.mock.calls[1]![1]?.body as string;
+    expect(createBody).not.toContain(CUSTOMER_EMAIL);
+    expect(logs.join('\n')).not.toContain(CUSTOMER_EMAIL);
+  });
+
+  it('ignores a malformed giftTier in metadata', async () => {
+    jiraResponses(
+      { status: 200, body: { issues: [] } },
+      { status: 201, body: { id: '1', key: 'MONK-11' } },
+    );
+    await handler(signedRequest(stripeEventPayload('checkout.session.completed', { ...META, giftTier: '99' })));
+    expect(descriptionLines().some((l) => l.startsWith('Gift discount'))).toBe(false);
+  });
+
   it('takes the customer id from an expanded customer object', async () => {
     jiraResponses(
       { status: 200, body: { issues: [] } },

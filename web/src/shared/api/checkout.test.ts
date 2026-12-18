@@ -76,6 +76,19 @@ describe('startCheckout', () => {
     });
   });
 
+  it('sends giftTier only when one was won', async () => {
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ url: 'https://checkout.stripe.com/c/pay/cs_1' })));
+    vi.stubGlobal('fetch', fetchFn);
+    await startCheckout({ ...request(), giftTier: 15 });
+    await startCheckout(request());
+    await startCheckout({ ...request(), giftTier: 33 as never });
+    const bodies = (fetchFn.mock.calls as unknown as [string, RequestInit][]).map(([, init]) => JSON.parse(init.body as string));
+    expect(bodies[0]).toEqual({ ...request(), giftTier: 15 });
+    expect(bodies[1]).toEqual(request());
+    expect('giftTier' in bodies[1]).toBe(false);
+    expect('giftTier' in bodies[2]).toBe(false); // never forward a value outside the tier list
+  });
+
   it.each([
     ['invalid_price', 400, /plan is not available/i],
     ['invalid_request', 400, /request looks off/i],

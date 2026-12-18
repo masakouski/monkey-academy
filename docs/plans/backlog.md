@@ -48,3 +48,14 @@ Ideas agreed for later. Each becomes a `wave-N-*.md` plan when picked up.
 **Contract changes:** `CheckoutRequest.discountTier` (optional enum). Update `docs/contracts.md` first, then cms (copy, tiers) / web (game) / functions (coupon mapping, allow-list) in parallel tracks.
 
 **Open questions:** placement (before the paywall vs an overlay on it)? Does the discount stack with the intro price, or replace it? Does it fit the "honest funnel" tone from B1?
+
+## B4 — Upsell: a one-time offer next to the subscription
+**Why:** funnels earn a large share of revenue from one-time add-ons sold right before or right after the subscription payment, when intent is highest.
+
+**Offer ideas (original, monkey-themed):** "Treat recipes for picky monkeys" guide ($4.99), "Personal video review of your monkey's first week" ($14.99), "Lifetime trick library" ($19.99).
+
+**Two ways to sell it with Stripe:**
+1. **Order bump on the paywall** (simplest): a checkbox "Add the treat recipes guide for $4.99". `checkout` adds a second line item with a one-time price to the same subscription Checkout Session (Stripe allows one-time prices in `mode: subscription`; they're charged with the first invoice). Allow-list the one-time price IDs like the plans.
+2. **One-click upsell after payment** (higher conversion, more work): `/success` shows the offer; a new `upsell` Lambda charges the saved card off-session (PaymentIntent with the customer's default payment method from the subscription, `off_session: true, confirm: true`), handling 3DS (`requires_action` → fall back to a hosted page). Needs a short-lived signed token from the webhook/success flow so only the payer can trigger it.
+
+**Rules:** offers and prices in Strapi; the webhook adds the upsell to the Jira task; never double-charge (idempotency key per session + offer).

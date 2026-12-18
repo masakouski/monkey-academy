@@ -483,7 +483,7 @@ export interface AdminUser extends Struct.CollectionTypeSchema {
 export interface ApiInfoScreenInfoScreen extends Struct.CollectionTypeSchema {
   collectionName: 'info_screens';
   info: {
-    description: 'Non-question funnel step with a stat and a chart (shares the order space with questions)';
+    description: 'Non-question funnel step with a stat and a visual (mood chart or pictogram) (shares the order space with questions)';
     displayName: 'Info Screen';
     pluralName: 'info-screens';
     singularName: 'info-screen';
@@ -492,7 +492,7 @@ export interface ApiInfoScreenInfoScreen extends Struct.CollectionTypeSchema {
     draftAndPublish: true;
   };
   attributes: {
-    baselineLabel: Schema.Attribute.String & Schema.Attribute.Required;
+    baselineLabel: Schema.Attribute.String;
     body: Schema.Attribute.Text & Schema.Attribute.Required;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -505,6 +505,14 @@ export interface ApiInfoScreenInfoScreen extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Private;
     order: Schema.Attribute.Integer & Schema.Attribute.Required;
+    pictogramFilled: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 10;
+          min: 0;
+        },
+        number
+      >;
     publishedAt: Schema.Attribute.DateTime;
     statLabel: Schema.Attribute.String & Schema.Attribute.Required;
     statValue: Schema.Attribute.String & Schema.Attribute.Required;
@@ -512,7 +520,10 @@ export interface ApiInfoScreenInfoScreen extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    withPlanLabel: Schema.Attribute.String & Schema.Attribute.Required;
+    visual: Schema.Attribute.Enumeration<['moodChart', 'pictogram']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'moodChart'>;
+    withPlanLabel: Schema.Attribute.String;
   };
 }
 
@@ -520,7 +531,7 @@ export interface ApiOnboardingCopyOnboardingCopy
   extends Struct.SingleTypeSchema {
   collectionName: 'onboarding_copies';
   info: {
-    description: 'Screen titles, paywall texts and the email step';
+    description: 'Screen titles, paywall, gift, success and demo-end texts and the email step';
     displayName: 'Onboarding Copy';
     pluralName: 'onboarding-copies';
     singularName: 'onboarding-copy';
@@ -533,12 +544,20 @@ export interface ApiOnboardingCopyOnboardingCopy
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     ctaLabel: Schema.Attribute.String & Schema.Attribute.Required;
+    demoEndText: Schema.Attribute.Text;
+    demoEndTitle: Schema.Attribute.String;
     emailMarketingConsentLabel: Schema.Attribute.String;
     emailPlaceholder: Schema.Attribute.String;
     emailPrivacyNote: Schema.Attribute.Text;
     emailStepOrder: Schema.Attribute.Integer;
     emailSubtitle: Schema.Attribute.Text;
     emailTitle: Schema.Attribute.String;
+    giftCtaLabel: Schema.Attribute.String;
+    giftResultText: Schema.Attribute.Text;
+    giftResultTitle: Schema.Attribute.String;
+    giftSubtitle: Schema.Attribute.String;
+    giftTapLabel: Schema.Attribute.String;
+    giftTitle: Schema.Attribute.String;
     loadingTitle: Schema.Attribute.String & Schema.Attribute.Required;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -550,6 +569,7 @@ export interface ApiOnboardingCopyOnboardingCopy
     paywallTitle: Schema.Attribute.String & Schema.Attribute.Required;
     publishedAt: Schema.Attribute.DateTime;
     quizTitle: Schema.Attribute.String & Schema.Attribute.Required;
+    successAppCtaLabel: Schema.Attribute.String;
     successText: Schema.Attribute.Text & Schema.Attribute.Required;
     successTitle: Schema.Attribute.String & Schema.Attribute.Required;
     updatedAt: Schema.Attribute.DateTime;
@@ -573,14 +593,25 @@ export interface ApiPlanPlan extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    currency: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'usd'>;
     features: Schema.Attribute.JSON;
     highlighted: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::plan.plan'> &
       Schema.Attribute.Private;
     name: Schema.Attribute.String & Schema.Attribute.Required;
-    period: Schema.Attribute.Enumeration<['month', 'year']> &
+    period: Schema.Attribute.Enumeration<['month', 'quarter', 'year']> &
       Schema.Attribute.Required;
+    priceAmount: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
     priceLabel: Schema.Attribute.String & Schema.Attribute.Required;
     publishedAt: Schema.Attribute.DateTime;
     stripePriceId: Schema.Attribute.String & Schema.Attribute.Required;

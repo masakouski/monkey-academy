@@ -71,6 +71,6 @@ describe('resolveSelectedPlan', () => {
 
   it('honours a valid explicit choice and ignores a stale one', () => {
     expect(resolveSelectedPlan(data.plans, 'fixture-plan-monthly')?.documentId).toBe('fixture-plan-monthly');
-    expect(resolveSelectedPlan(data.plans, 'gone')?.documentId).toBe('fixture-plan-yearly');
+    expect(resolveSelectedPlan(data.plans, 'gone')?.documentId).toBe('fixture-plan-quarterly');
   });
 });

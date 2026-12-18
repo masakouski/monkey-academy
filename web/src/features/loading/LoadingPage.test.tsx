@@ -1,6 +1,8 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHECKLIST_ITEMS, checklistDoneAt } from './checklist';
+import { LoadingChecklist } from './LoadingChecklist';
 import { LOADING_DURATION_MS, LoadingPage } from './LoadingPage';
 import { hasLottieAsset, resetLottieAssetCheck } from './lottieAsset';
 import { SWING_CYCLE_MS, SwingingMonkey } from './SwingingMonkey';
@@ -9,7 +11,10 @@ const respond = (status: number, contentType: string) =>
   vi.fn().mockResolvedValue(new Response(null, { status, headers: { 'Content-Type': contentType } }));
 
 beforeEach(() => resetLottieAssetCheck());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('hasLottieAsset', () => {
   it('is true for a real .lottie file', async () => {
@@ -59,5 +64,64 @@ describe('LoadingPage', () => {
     await hasLottieAsset();
     expect(screen.getAllByTestId('swinging-monkey')).toHaveLength(1);
     expect(LOADING_DURATION_MS).toBe(SWING_CYCLE_MS);
+  });
+});
+
+describe('LoadingChecklist', () => {
+  const states = () => screen.getAllByRole('listitem').map((li) => li.getAttribute('data-state'));
+  const icons = () =>
+    screen.getAllByRole('listitem').map((li) => (li.querySelector('svg') ? 'check' : 'spinner'));
+
+  it('spreads the checks over the loading time, last one before the page moves on', () => {
+    expect(CHECKLIST_ITEMS.map((_, i) => checklistDoneAt(i, CHECKLIST_ITEMS.length, 4000))).toEqual([
+      1000, 2000, 3000,
+    ]);
+  });
+
+  it('spins the current item, then turns each into a check, one after another', () => {
+    vi.useFakeTimers();
+    render(<LoadingChecklist durationMs={4000} />);
+    expect(states()).toEqual(['active', 'pending', 'pending']);
+    expect(icons()).toEqual(['spinner', 'spinner', 'spinner']);
+
+    act(() => vi.advanceTimersByTime(999));
+    expect(states()).toEqual(['active', 'pending', 'pending']);
+    act(() => vi.advanceTimersByTime(1));
+    expect(states()).toEqual(['done', 'active', 'pending']);
+    expect(icons()).toEqual(['check', 'spinner', 'spinner']);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(states()).toEqual(['done', 'done', 'active']);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(states()).toEqual(['done', 'done', 'done']);
+    expect(icons()).toEqual(['check', 'check', 'check']);
+  });
+
+  it('keeps icons away from screen readers and is not a live region', () => {
+    render(<LoadingChecklist durationMs={4000} />);
+    const list = screen.getByRole('list');
+    expect(list.getAttribute('aria-live')).toBeNull();
+    for (const li of screen.getAllByRole('listitem')) {
+      expect(li.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+    }
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(CHECKLIST_ITEMS);
+  });
+});
+
+describe('LoadingPage navigation', () => {
+  it('moves on to /gift after LOADING_DURATION_MS', async () => {
+    vi.stubGlobal('fetch', respond(404, 'text/plain'));
+    vi.useFakeTimers();
+    render(
+      <MemoryRouter initialEntries={['/loading']}>
+        <Routes>
+          <Route path="/loading" element={<LoadingPage />} />
+          <Route path="/gift" element={<p>gift page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    act(() => vi.advanceTimersByTime(LOADING_DURATION_MS - 1));
+    expect(screen.queryByText('gift page')).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText('gift page')).toBeTruthy();
   });
 });

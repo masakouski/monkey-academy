@@ -24,6 +24,8 @@ export type InfoStep = {
   baselineLabel: string;
   withPlanLabel: string;
   footnote: string;
+  visual: 'moodChart' | 'pictogram';
+  pictogramFilled: number | null;  // 0–10, pictogram only
 };
 
 export type EmailStep = {
@@ -42,7 +44,9 @@ export type Plan = {
   documentId: string;
   name: string;
   priceLabel: string;        // e.g. "$9.99"
-  period: 'month' | 'year';
+  period: 'month' | 'quarter' | 'year';   // quarter = 3 months
+  priceAmount: number;       // minor units (cents)
+  currency: string;          // ISO 4217, lower case
   stripePriceId: string;     // must start with "price_"
   highlighted: boolean;
   features: string[];        // stored as JSON in Strapi
@@ -56,6 +60,15 @@ export type OnboardingCopy = {
   ctaLabel: string;
   successTitle: string;
   successText: string;
+  successAppCtaLabel: string;
+  demoEndTitle: string;
+  demoEndText: string;
+  giftTitle: string;
+  giftSubtitle: string;
+  giftTapLabel: string;
+  giftResultTitle: string;   // contains {percent}
+  giftResultText: string;
+  giftCtaLabel: string;
 };
 
 export type OnboardingResponse = {
@@ -70,6 +83,7 @@ export type CheckoutRequest = {
   email: string;                         // required, ≤ 254 chars
   funnelUserId: string;                  // UUID, persisted in the browser
   marketingConsent: boolean;
+  giftTier?: 10 | 15 | 20;               // server maps it to a coupon via an allow-list
 };
 
 export type CheckoutResponse = { url: string };

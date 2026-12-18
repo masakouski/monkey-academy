@@ -6,11 +6,12 @@ A web onboarding funnel for a fictional monkey-training app: quiz, personalised 
 
 ## What it does
 
-1. **Quiz**: 9 counted steps: species, sex, the monkey's name (text), age, temperament, problems, goals, daily training time and an email step. An info screen after the problems step shows an animated "+15% happier" chart (illustrative data) and isn't counted in the progress bar. Titles can use `{name}`, so later questions read "How old is Banana?".
+1. **Quiz**: 9 counted steps: species, sex, the monkey's name (text), age, temperament, problems, goals, daily training time and an email step. Two info screens aren't counted in the progress bar: "You're not alone, 7 in 10" with a pictogram after the problems step, and an animated "+15% happier" chart after the goals step (both illustrative data). Titles can use `{name}`, so later questions read "How old is Banana?".
 2. **"Building your plan"**: a loading screen where a monkey swings from vine to vine (SVG + CSS drawn in code). A Lottie file, if one is added, is lazy-loaded instead.
-3. **Paywall**: monthly and yearly plans with a summary of the quiz answers.
-4. **Stripe Checkout** (hosted, Test mode, `mode: 'subscription'`), then `/success`.
-5. **Back office**: Stripe sends `checkout.session.completed`, and a webhook Lambda creates a Jira issue in project `MONK` (`New subscriber: <monkey>, goals: <goals>`), at most once per Stripe event.
+3. **Gift box** (`/gift`): tap to open; it unlocks 10, 15 or 20% off the first payment, rolled once and persisted.
+4. **Paywall**: 1-month, 3-month (Most popular) and 12-month plans with per-month prices, the gift discount and a summary of the quiz answers.
+5. **Stripe Checkout** (hosted, Test mode, `mode: 'subscription'`), then `/success` and a "Download the app" button to `/app`, a demo-end page.
+6. **Back office**: Stripe sends `checkout.session.completed`, and a webhook Lambda creates a Jira issue in project `MONK` (`New subscriber: <monkey>, goals: <goals>`), at most once per Stripe event.
 
 All quiz questions, plans and paywall copy are managed in Strapi, not hard-coded in the frontend.
 
@@ -124,6 +125,8 @@ Deployment needs AWS, Stripe and Jira accounts. See [`infra/README.md`](infra/RE
 
 **Plain `fetch` instead of TanStack Query.** The app makes one read (onboarding content, cached in memory after the first load) and one mutation (create checkout). A small hook with loading, error and retry states covers it without an extra dependency. TanStack Query would be worth it once there are many queries, caching rules or background refetching.
 
+**The gift discount is decided on the server.** The browser rolls the tier (10/15/20%) and sends only `giftTier`. `checkout` maps it through an allow-list (`GIFT_COUPONS`, from Pulumi config) to a Stripe coupon (`duration: once`) and puts it in `discounts`. The client never sends a price or a percentage, so it can't invent a discount; at worst a user claims the top tier, which is an accepted cost.
+
 **Answers keyed by a stable question slug, not by position.** Version 1 keyed answers by question `order` ("1".."4"), and `checkout`, the paywall summary and the contract all assumed that mapping. Adding "sex" as step 2 would have written it into Stripe's `age` metadata with no error. Each question now has a `slug` (`species`, `sex`, `age`…), and the API returns one ordered `steps` list (question, info, email) with gaps in `order` (10, 20, 30…), so an editor can insert a screen without renumbering. A one-off, idempotent Strapi upgrade step moved the existing content over without touching the plans' real price IDs, and the browser store migrates persisted v1 answers the same way.
 
 **Contract-first, independent npm packages instead of workspaces.** `docs/contracts.md` fixes the HTTP shapes before any code exists, so the CMS, web and functions could be built in parallel. Separate packages keep each deploy unit's dependencies isolated (for example, `infra/` and `cms/` stay on TypeScript 5.x for Pulumi and Strapi, while `web/` and `functions/` use 7.x). The cost is that the types are mirrored by hand (`web/src/shared/api/types.ts`) instead of being shared.
@@ -147,8 +150,8 @@ Deployment needs AWS, Stripe and Jira accounts. See [`infra/README.md`](infra/RE
 
 | Package | Tests | Covers |
 |---|---|---|
-| `functions/` | **154** in 6 files | Answer keys by question slug, email / funnel-user-ID / consent validation, `customer_email` and `client_reference_id` on the session, a check that the email never reaches logs, metadata or Jira, request validation and price allow-list, return URL per allow-listed origin, Stripe session params and metadata limits, HTTP helpers (base64 bodies), the webhook (real Stripe signatures with a test secret, bad and missing signature, ignored and unpaid events, duplicate, in-progress and Jira-failure paths), DynamoDB idempotency against an in-memory fake with a controllable clock (stale-lock reclaim at exactly 5 minutes), the Jira client and ADF builder |
-| `web/` | **101** in 9 files | Progress bar (done vs current step, hidden on info screens), step rules per step type, `{name}` titles, email and name validation, store migration v1→v2 (order keys → slugs), quiz store (persist, answers), paywall summary helpers, content source selection, the content-snapshot validator, checkout API client (error mapping, https-only redirect), and a flow integration test through the router |
+| `functions/` | **190** in 6 files | Gift tier validation and the coupon allow-list (`discounts`), Answer keys by question slug, email / funnel-user-ID / consent validation, `customer_email` and `client_reference_id` on the session, a check that the email never reaches logs, metadata or Jira, request validation and price allow-list, return URL per allow-listed origin, Stripe session params and metadata limits, HTTP helpers (base64 bodies), the webhook (real Stripe signatures with a test secret, bad and missing signature, ignored and unpaid events, duplicate, in-progress and Jira-failure paths), DynamoDB idempotency against an in-memory fake with a controllable clock (stale-lock reclaim at exactly 5 minutes), the Jira client and ADF builder |
+| `web/` | **141** in 12 files | Header grid, loading checklist sequence, `/success` → `/app`, pictogram, plan pricing (per-month, discounted first payment, renewal text), gift tier weights and no re-roll, store migration v2→v3, Progress bar (done vs current step, hidden on info screens), step rules per step type, `{name}` titles, email and name validation, store migration v1→v2 (order keys → slugs), quiz store (persist, answers), paywall summary helpers, content source selection, the content-snapshot validator, checkout API client (error mapping, https-only redirect), and a flow integration test through the router |
 
 ```sh
 (cd functions && npm test && npm run typecheck)

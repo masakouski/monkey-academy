@@ -4,6 +4,7 @@ import {
   buildMetadata,
   buildSessionParams,
   parseAllowList,
+  parseGiftCoupons,
   resolveReturnBase,
   truncate,
   validateRequest,
@@ -178,6 +179,60 @@ describe('validateRequest', () => {
   });
 });
 
+describe('giftTier', () => {
+  it('is optional: absent → no giftTier key in the value', () => {
+    const res = ok(base);
+    expect(res).toEqual({ ok: true, value: base });
+    expect(res.ok && 'giftTier' in res.value).toBe(false);
+  });
+
+  it.each([10, 15, 20])('accepts %i', (giftTier) => {
+    expect(ok({ ...base, giftTier })).toEqual({ ok: true, value: { ...base, giftTier } });
+  });
+
+  it.each<[string, unknown]>([
+    ['string "15"', '15'],
+    ['other number', 12],
+    ['zero', 0],
+    ['negative', -10],
+    ['fraction', 15.5],
+    ['100', 100],
+    ['null', null],
+    ['boolean', true],
+    ['array', [15]],
+    ['object', { tier: 15 }],
+  ])('rejects %s', (_label, giftTier) => {
+    expect(ok({ ...base, giftTier })).toEqual({ ok: false, error: 'invalid_request' });
+  });
+});
+
+describe('parseGiftCoupons', () => {
+  it('parses tier:coupon pairs, tolerating whitespace', () => {
+    expect(parseGiftCoupons(' 10 : monkey-gift-10 ,15:monkey-gift-15,\n20:monkey-gift-20 ,,')).toEqual(
+      new Map([
+        [10, 'monkey-gift-10'],
+        [15, 'monkey-gift-15'],
+        [20, 'monkey-gift-20'],
+      ]),
+    );
+  });
+
+  it('is empty for undefined or an empty string', () => {
+    expect(parseGiftCoupons(undefined).size).toBe(0);
+    expect(parseGiftCoupons('').size).toBe(0);
+  });
+
+  it('ignores malformed entries', () => {
+    expect(
+      parseGiftCoupons('monkey-gift-10,12:c12,15:,:c,abc:c,1e1:c,010:c,20:a b,10:x:y,15:monkey-gift-15'),
+    ).toEqual(new Map([[15, 'monkey-gift-15']]));
+  });
+
+  it('later duplicates win', () => {
+    expect(parseGiftCoupons('10:a,10:b').get(10)).toBe('b');
+  });
+});
+
 describe('parseAllowList', () => {
   it('splits, trims and drops empties', () => {
     expect([...parseAllowList(' price_a, price_b ,,')]).toEqual(['price_a', 'price_b']);
@@ -234,6 +289,14 @@ describe('buildMetadata', () => {
     ).toEqual({ monkey: 'chimpanzee', consent: 'false' });
   });
 
+  it('adds giftTier as a string only when present', () => {
+    expect(buildMetadata({ answers: {}, marketingConsent: true, giftTier: 15 })).toEqual({
+      consent: 'true',
+      giftTier: '15',
+    });
+    expect(buildMetadata({ answers: {}, marketingConsent: true })).not.toHaveProperty('giftTier');
+  });
+
   it('no longer reads order keys "1".."4"', () => {
     expect(buildMetadata({ answers: { '1': ['capuchin'], '4': ['calm'] }, marketingConsent: false })).toEqual({
       consent: 'false',
@@ -265,6 +328,20 @@ describe('buildSessionParams', () => {
       client_reference_id: UUID,
       metadata: { monkey: 'capuchin', name: 'Banana', consent: 'true' },
     });
+  });
+
+  it('has no discounts without a coupon', () => {
+    const params = buildSessionParams(req, 'https://monkey.example');
+    expect(params).not.toHaveProperty('discounts');
+    expect(params).not.toHaveProperty('allow_promotion_codes');
+  });
+
+  it('applies the resolved coupon as discounts and records the tier in metadata', () => {
+    const params = buildSessionParams({ ...req, giftTier: 20 }, 'https://monkey.example', 'monkey-gift-20');
+    expect(params.discounts).toEqual([{ coupon: 'monkey-gift-20' }]);
+    expect(params.metadata).toEqual({ monkey: 'capuchin', name: 'Banana', consent: 'true', giftTier: '20' });
+    // Stripe rejects allow_promotion_codes together with discounts.
+    expect(params).not.toHaveProperty('allow_promotion_codes');
   });
 
   it('puts the email only in customer_email, never in metadata', () => {

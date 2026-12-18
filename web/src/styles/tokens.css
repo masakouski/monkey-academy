@@ -19,6 +19,7 @@
   --color-leaf: #6aa84f;
   --color-chart-baseline: #a3aca7;
   --color-chart-grid: #ece4d6;
+  --color-gift-knot: #e0a91a;
 
   /* progress bar: one colour, current step semi-transparent until Next */
   --color-progress-done: var(--color-fur);
@@ -65,6 +66,8 @@
   --layout-max-width: 30rem;
   --layout-gutter: var(--space-4);
   --tap-target: 3rem;
+  /* quiz header: equal side columns keep the progress bar centred */
+  --header-side-width: 5rem;
 
   /* motion */
   --duration-fast: 120ms;

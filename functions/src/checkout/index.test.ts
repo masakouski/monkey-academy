@@ -27,6 +27,7 @@ const ENV = {
   STRIPE_SECRET_PARAM: '/monkey-academy/dev/stripe-secret-key',
   ALLOWED_PRICE_IDS: `${PRICE}, price_year_456`,
   WEB_URL: 'http://localhost:5173/',
+  GIFT_COUPONS: '10:monkey-gift-10, 15:monkey-gift-15, 20:monkey-gift-20',
 };
 
 const EMAIL = 'jane.doe@example.com';
@@ -164,6 +165,9 @@ describe('checkout handler', () => {
       ['invalid request (bad uuid)', () => {}, { funnelUserId: 'bad' }, 400],
       ['invalid request (bad email)', () => {}, { email: `${EMAIL} x` }, 400],
       ['invalid price', () => {}, { priceId: 'price_evil' }, 400],
+      ['invalid gift tier', () => {}, { giftTier: 12 }, 400],
+      ['gift tier not in GIFT_COUPONS', () => vi.stubEnv('GIFT_COUPONS', ''), { giftTier: 15 }, 400],
+      ['success with a gift tier', () => {}, { giftTier: 15 }, 200],
       [
         'Stripe error that echoes the email in its message',
         () =>
@@ -195,6 +199,66 @@ describe('checkout handler', () => {
       expect(out.length).toBeGreaterThan(0); // the path did log something
       expect(out).not.toContain(EMAIL);
       expect(out).not.toContain('jane.doe');
+    });
+  });
+
+  describe('gift tier', () => {
+    const lastParams = () => mockCreate.mock.calls.at(-1)?.[0];
+
+    it.each([
+      [10, 'monkey-gift-10'],
+      [15, 'monkey-gift-15'],
+      [20, 'monkey-gift-20'],
+    ])('maps tier %i to coupon %s via GIFT_COUPONS', async (giftTier, coupon) => {
+      const res = await post(JSON.stringify({ ...validBody, giftTier }));
+      expect(res.statusCode).toBe(200);
+      const params = lastParams();
+      expect(params.discounts).toEqual([{ coupon }]);
+      expect(params.metadata.giftTier).toBe(String(giftTier));
+      expect(params).not.toHaveProperty('allow_promotion_codes');
+    });
+
+    it('sends no discounts and no giftTier metadata without a tier', async () => {
+      await post(JSON.stringify(validBody));
+      const params = lastParams();
+      expect(params).not.toHaveProperty('discounts');
+      expect(params.metadata).not.toHaveProperty('giftTier');
+    });
+
+    it('works without GIFT_COUPONS when no tier is sent', async () => {
+      vi.stubEnv('GIFT_COUPONS', '');
+      const res = await post(JSON.stringify(validBody));
+      expect(res.statusCode).toBe(200);
+    });
+
+    it('returns 400 invalid_request for a tier that is not configured (env unset), before Stripe', async () => {
+      vi.stubEnv('GIFT_COUPONS', '');
+      const warnSpy = vi.mocked(console.warn);
+      const res = await post(JSON.stringify({ ...validBody, giftTier: 15 }));
+      expect(res.statusCode).toBe(400);
+      expect(parse(res)).toEqual({ error: 'invalid_request' });
+      expect(mockGetSecret).not.toHaveBeenCalled();
+      expect(mockCreate).not.toHaveBeenCalled();
+      const logged = JSON.parse(String(warnSpy.mock.calls.at(-1)?.[0]));
+      expect(logged).toMatchObject({ level: 'warn', msg: 'checkout.unknown_gift_tier', giftTier: 15 });
+    });
+
+    it('returns 400 invalid_request for a tier missing from a partial GIFT_COUPONS', async () => {
+      vi.stubEnv('GIFT_COUPONS', '10:monkey-gift-10');
+      const res = await post(JSON.stringify({ ...validBody, giftTier: 20 }));
+      expect(res.statusCode).toBe(400);
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, unknown]>([
+      ['a string', '15'],
+      ['another number', 25],
+      ['null', null],
+    ])('returns 400 invalid_request for %s', async (_label, giftTier) => {
+      const res = await post(JSON.stringify({ ...validBody, giftTier }));
+      expect(res.statusCode).toBe(400);
+      expect(parse(res)).toEqual({ error: 'invalid_request' });
+      expect(mockCreate).not.toHaveBeenCalled();
     });
   });
 

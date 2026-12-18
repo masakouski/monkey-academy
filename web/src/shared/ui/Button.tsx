@@ -1,9 +1,10 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, Ref } from 'react';
 import styles from './Button.module.css';
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'ghost';
   loading?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 };
 
 export function Button({ variant = 'primary', loading = false, className, children, disabled, ...rest }: Props) {

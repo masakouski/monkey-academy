@@ -26,7 +26,7 @@ describe('content source', () => {
     vi.stubEnv('VITE_CMS_URL', 'http://cms.test');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(shuffled), { status: 200 })));
     const data = await fetchOnboarding();
-    expect(data.steps.map((s) => s.order)).toEqual([10, 20, 30, 40, 50, 60, 65, 70, 80, 90]);
+    expect(data.steps.map((s) => s.order)).toEqual([10, 20, 30, 40, 50, 60, 62, 70, 75, 80, 90]);
   });
 
   it('rejects content without a steps list (pre-v2 shape)', async () => {

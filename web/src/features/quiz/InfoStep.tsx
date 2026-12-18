@@ -1,6 +1,8 @@
 import type { Ref } from 'react';
 import type { InfoStep as InfoStepContent } from '../../shared/api/types';
 import { MoodChart } from './MoodChart';
+import { chartLabel, clampFilled, pictogramLabel } from './infoVisual';
+import { Pictogram } from './Pictogram';
 import styles from './InfoStep.module.css';
 
 type Props = {
@@ -10,12 +12,8 @@ type Props = {
   headingRef?: Ref<HTMLHeadingElement>;
 };
 
-/** A "value" screen between questions: big stat, illustrative chart, short body. No answer. */
+/** A "value" screen between questions: big stat, illustrative visual, short body. No answer. */
 export function InfoStep({ step, title, headingRef }: Props) {
-  const chartLabel =
-    `Illustrative chart over 8 weeks: the "${step.withPlanLabel}" line climbs steadily, ` +
-    `while the "${step.baselineLabel}" line stays flat. ${step.footnote}`;
-
   return (
     <section className={styles.wrap}>
       <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
@@ -25,12 +23,17 @@ export function InfoStep({ step, title, headingRef }: Props) {
         <span className={styles.statValue}>{step.statValue}</span>
         <span className={styles.statLabel}>{step.statLabel}</span>
       </p>
-      <MoodChart
-        baselineLabel={step.baselineLabel}
-        withPlanLabel={step.withPlanLabel}
-        footnote={step.footnote}
-        ariaLabel={chartLabel}
-      />
+      {step.visual === 'pictogram' ? (
+        <Pictogram filled={clampFilled(step.pictogramFilled)} footnote={step.footnote} ariaLabel={pictogramLabel(step)} />
+      ) : (
+        // 'moodChart', and the fallback for content pulled before `visual` existed
+        <MoodChart
+          baselineLabel={step.baselineLabel}
+          withPlanLabel={step.withPlanLabel}
+          footnote={step.footnote}
+          ariaLabel={chartLabel(step)}
+        />
+      )}
       <p className={styles.body}>{step.body}</p>
     </section>
   );

@@ -29,6 +29,33 @@ if (
   throw new Error('config allowedPriceIds must be a non-empty list of "price_..." IDs');
 }
 
+// Gift box tier → Stripe coupon id (percent off, duration once). The checkout Lambda maps the
+// browser's `giftTier` through this allow-list; a tier that isn't here → 400. Optional: unset
+// means every request with a giftTier is rejected (requests without one still work).
+//   pulumi config set --path 'giftCoupons.10' monkey-gift-10
+//   pulumi config set --path 'giftCoupons.15' monkey-gift-15
+//   pulumi config set --path 'giftCoupons.20' monkey-gift-20
+const GIFT_TIERS = ['10', '15', '20'];
+const giftCoupons = config.getObject<Record<string, string>>('giftCoupons') ?? {};
+if (
+  typeof giftCoupons !== 'object' ||
+  giftCoupons === null ||
+  Array.isArray(giftCoupons) ||
+  !Object.entries(giftCoupons).every(
+    ([tier, coupon]) =>
+      GIFT_TIERS.includes(tier) &&
+      typeof coupon === 'string' &&
+      // Non-empty, and nothing that would break the "tier:id,tier:id" env format.
+      /^[^\s,:]+$/.test(coupon),
+  )
+) {
+  throw new Error('config giftCoupons must map tiers "10"/"15"/"20" to non-empty coupon IDs');
+}
+// Env format parsed by functions/src/checkout/request.ts (parseGiftCoupons): "10:id,15:id,20:id".
+const giftCouponsEnv = GIFT_TIERS.filter((tier) => tier in giftCoupons)
+  .map((tier) => `${tier}:${giftCoupons[tier]}`)
+  .join(',');
+
 // Where Stripe Checkout sends the user back (success_url / cancel_url base).
 const webUrl = config.get('webUrl') ?? 'http://localhost:5173';
 
@@ -90,6 +117,8 @@ const checkout = createLambda('checkout', {
     WEB_URL: webUrl,
     // Same list as the CORS config: an allow-listed Origin is used as the success/cancel base.
     ALLOWED_ORIGINS: allowedOrigins.join(','),
+    // Gift tier → coupon allow-list; omitted when giftCoupons isn't configured.
+    ...(giftCouponsEnv ? { GIFT_COUPONS: giftCouponsEnv } : {}),
   },
   ssmParameters: [stripeSecretKey],
   // Must exceed the Stripe client budget (2 × 5s + backoff, functions/src/checkout/stripe-client.ts).

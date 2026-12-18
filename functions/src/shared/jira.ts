@@ -55,6 +55,9 @@ const SUBSCRIBER_FIELDS: Array<[key: string, label: string]> = [
   ['consent', 'Marketing consent'],
 ];
 
+/** `giftTier` metadata ("10"/"15"/"20") → "Gift discount: 15%". Anything else is ignored. */
+const GIFT_TIER_RE = /^(10|15|20)$/;
+
 /** Lists the metadata fields that are present, then the Stripe IDs. Never an email. */
 export function buildSubscriberDescription(info: SubscriberInfo): AdfDoc {
   const fields: Array<[string, string]> = [];
@@ -62,6 +65,8 @@ export function buildSubscriberDescription(info: SubscriberInfo): AdfDoc {
     const value = Object.hasOwn(info.metadata, key) ? info.metadata[key] : undefined;
     if (value) fields.push([label, value]);
   }
+  const giftTier = Object.hasOwn(info.metadata, 'giftTier') ? info.metadata.giftTier : undefined;
+  if (giftTier && GIFT_TIER_RE.test(giftTier)) fields.push(['Gift discount', `${giftTier}%`]);
   fields.push(
     ['Stripe customer', info.customerId ?? ''],
     ['Stripe Checkout Session', info.checkoutSessionId],

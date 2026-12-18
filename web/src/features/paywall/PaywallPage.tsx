@@ -1,21 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { CheckoutError, startCheckout } from '../../shared/api/checkout';
 import { useOnboarding } from '../../shared/api/useOnboarding';
 import { Button } from '../../shared/ui/Button';
 import { Screen } from '../../shared/ui/Screen';
 import { StatusMessage } from '../../shared/ui/StatusMessage';
-import { firstIncompleteStep } from '../quiz/steps';
+import { fillPercent } from '../gift/giftTier';
 import {
   selectAnswers,
   selectEmail,
   selectFunnelUserId,
-  selectGoTo,
+  selectGiftTier,
   selectMarketingConsent,
   selectSelectedPlanId,
   selectSelectPlan,
   useQuiz,
 } from '../quiz/store';
+import { useCompleteQuiz } from '../quiz/useCompleteQuiz';
 import { PlanOption } from './PlanOption';
 import { resolveSelectedPlan, summarizeAnswers } from './summary';
 import styles from './PaywallPage.module.css';
@@ -28,22 +28,13 @@ export function PaywallPage() {
   const funnelUserId = useQuiz(selectFunnelUserId);
   const selectedPlanId = useQuiz(selectSelectedPlanId);
   const selectPlan = useQuiz(selectSelectPlan);
-  const goTo = useQuiz(selectGoTo);
-  const navigate = useNavigate();
+  const giftTier = useQuiz(selectGiftTier);
 
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
-  // Index of the first unfinished step (-1 = complete); null while content loads.
-  const incomplete = onboarding.data ? firstIncompleteStep(onboarding.data.steps, answers, email) : null;
-  const ready = incomplete === -1;
-
-  useEffect(() => {
-    if (incomplete === null || incomplete === -1) return;
-    goTo(incomplete); // send the user back to exactly the step that still needs input
-    navigate('/', { replace: true });
-  }, [incomplete, goTo, navigate]);
+  const ready = useCompleteQuiz(onboarding.data);
 
   useEffect(() => {
     if (ready) titleRef.current?.focus();
@@ -81,6 +72,7 @@ export function PaywallPage() {
         email,
         funnelUserId,
         marketingConsent,
+        ...(giftTier !== null && { giftTier }),
       });
       window.location.assign(url); // keep `pending` — we're leaving the page
     } catch (err) {
@@ -110,6 +102,11 @@ export function PaywallPage() {
           {copy.paywallTitle}
         </h1>
         <p className={styles.subtitle}>{copy.paywallSubtitle}</p>
+        {giftTier !== null && (
+          <p className={styles.gift}>
+            <span aria-hidden="true">🎁</span> {fillPercent('−{percent} gift applied', giftTier)}
+          </p>
+        )}
       </header>
 
       {plans.length === 0 ? (
@@ -124,6 +121,7 @@ export function PaywallPage() {
               name="plan"
               checked={p.documentId === plan?.documentId}
               onSelect={selectPlan}
+              giftTier={giftTier}
             />
           ))}
         </fieldset>
