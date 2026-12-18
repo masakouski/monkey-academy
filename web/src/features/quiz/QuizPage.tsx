@@ -1,36 +1,64 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import type { Step } from '../../shared/api/types';
 import { useOnboarding } from '../../shared/api/useOnboarding';
 import { Button } from '../../shared/ui/Button';
 import { ProgressBar } from '../../shared/ui/ProgressBar';
 import { Screen } from '../../shared/ui/Screen';
 import { StatusMessage } from '../../shared/ui/StatusMessage';
+import { EmailStep } from './EmailStep';
+import { InfoStep } from './InfoStep';
 import { QuestionStep } from './QuestionStep';
-import { selectAnswers, selectStep, useQuiz } from './store';
+import { interpolateName, isStepComplete, monkeyName, progressAt } from './steps';
+import {
+  selectAnswer,
+  selectAnswers,
+  selectBack,
+  selectEmail,
+  selectMarketingConsent,
+  selectNext,
+  selectSetEmail,
+  selectSetMarketingConsent,
+  selectStep,
+  useQuiz,
+} from './store';
+import { TextQuestionStep } from './TextQuestionStep';
+import { normalizeName } from './validation';
 import styles from './QuizPage.module.css';
 
 const EMPTY: string[] = [];
+
+const stepKey = (step: Step) => (step.type === 'email' ? 'email' : step.documentId);
+
+function nextLabel(step: Step, isLast: boolean) {
+  if (step.type === 'email') return 'Get my plan';
+  return isLast ? 'See my plan' : 'Next';
+}
 
 export function QuizPage() {
   const onboarding = useOnboarding();
   const navigate = useNavigate();
 
-  const step = useQuiz(selectStep);
+  const stepIndex = useQuiz(selectStep);
   const answers = useQuiz(selectAnswers);
-  const answer = useQuiz((s) => s.answer);
-  const next = useQuiz((s) => s.next);
-  const back = useQuiz((s) => s.back);
+  const email = useQuiz(selectEmail);
+  const marketingConsent = useQuiz(selectMarketingConsent);
+  const answer = useQuiz(selectAnswer);
+  const setEmail = useQuiz(selectSetEmail);
+  const setMarketingConsent = useQuiz(selectSetMarketingConsent);
+  const next = useQuiz(selectNext);
+  const back = useQuiz(selectBack);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const prevStep = useRef(step);
+  const prevStep = useRef(stepIndex);
 
-  // Move focus to the new question's heading on step change (not on first render).
+  // Move focus to the new step's heading on step change (not on first render).
   useEffect(() => {
-    if (prevStep.current !== step) {
-      prevStep.current = step;
+    if (prevStep.current !== stepIndex) {
+      prevStep.current = stepIndex;
       headingRef.current?.focus();
     }
-  }, [step]);
+  }, [stepIndex]);
 
   if (onboarding.status === 'loading') {
     return (
@@ -47,8 +75,8 @@ export function QuizPage() {
     );
   }
 
-  const { questions, copy } = onboarding.data;
-  if (questions.length === 0) {
+  const { steps, copy } = onboarding.data;
+  if (steps.length === 0) {
     return (
       <Screen>
         <StatusMessage kind="error" message="No questions are published yet." />
@@ -56,16 +84,66 @@ export function QuizPage() {
     );
   }
 
-  // Persisted step may be stale if the CMS removed questions — clamp it.
-  const index = Math.min(step, questions.length - 1);
-  const question = questions[index];
-  const selected = answers[String(question.order)] ?? EMPTY;
-  const isLast = index === questions.length - 1;
+  // Persisted step may be stale if the CMS removed steps — clamp it.
+  const index = Math.min(stepIndex, steps.length - 1);
+  const step = steps[index];
+  const isLast = index === steps.length - 1;
+  const complete = isStepComplete(step, answers, email);
+  const progress = progressAt(steps, index);
+  const title = interpolateName(step.title, monkeyName(answers));
 
   const handleNext = () => {
+    if (!isStepComplete(step, answers, email)) return;
+    // Store the trimmed name once the user commits to it (the input keeps raw text while typing).
+    if (step.type === 'question' && step.kind === 'text') {
+      answer(step.slug, [normalizeName(answers[step.slug]?.[0])]);
+    }
+    if (step.type === 'email') setEmail(email.trim());
     if (isLast) navigate('/loading');
-    else next(questions.length);
+    else next(steps.length);
   };
+
+  let body;
+  switch (step.type) {
+    case 'question':
+      body =
+        step.kind === 'text' ? (
+          <TextQuestionStep
+            question={step}
+            title={title}
+            value={answers[step.slug]?.[0] ?? ''}
+            onChange={(value) => answer(step.slug, [value])}
+            onSubmit={handleNext}
+            headingRef={headingRef}
+          />
+        ) : (
+          <QuestionStep
+            question={step}
+            title={title}
+            selected={answers[step.slug] ?? EMPTY}
+            onChange={(values) => answer(step.slug, values)}
+            headingRef={headingRef}
+          />
+        );
+      break;
+    case 'info':
+      body = <InfoStep step={step} title={title} headingRef={headingRef} />;
+      break;
+    case 'email':
+      body = (
+        <EmailStep
+          step={step}
+          title={title}
+          email={email}
+          marketingConsent={marketingConsent}
+          onEmailChange={setEmail}
+          onConsentChange={setMarketingConsent}
+          onSubmit={handleNext}
+          headingRef={headingRef}
+        />
+      );
+      break;
+  }
 
   return (
     <Screen
@@ -81,23 +159,17 @@ export function QuizPage() {
           >
             ← Back
           </Button>
-          <ProgressBar current={index + 1} total={questions.length} />
+          {progress ? <ProgressBar current={progress.current} total={progress.total} /> : <span className={styles.spacer} />}
         </div>
       }
       footer={
-        <Button onClick={handleNext} disabled={selected.length === 0}>
-          {isLast ? 'See my plan' : 'Next'}
+        <Button onClick={handleNext} disabled={!complete}>
+          {nextLabel(step, isLast)}
         </Button>
       }
     >
-      <p className={styles.eyebrow}>{copy.quizTitle}</p>
-      <QuestionStep
-        key={question.documentId}
-        question={question}
-        selected={selected}
-        onChange={(values) => answer(question.order, values)}
-        headingRef={headingRef}
-      />
+      {step.type === 'question' && <p className={styles.eyebrow}>{copy.quizTitle}</p>}
+      <Fragment key={stepKey(step)}>{body}</Fragment>
     </Screen>
   );
 }

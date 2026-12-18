@@ -1,55 +1,257 @@
 {
-  "questions": [
+  "steps": [
     {
+      "type": "question",
       "documentId": "fixture-q-species",
+      "slug": "species",
       "title": "Who's enrolling at the academy?",
-      "order": 1,
+      "order": 10,
       "kind": "single",
       "options": [
-        { "label": "Capuchin", "value": "capuchin", "emoji": "🐒" },
-        { "label": "Marmoset", "value": "marmoset", "emoji": "🐵" },
-        { "label": "Chimpanzee", "value": "chimpanzee", "emoji": "🙉" }
-      ]
+        {
+          "label": "Capuchin",
+          "value": "capuchin",
+          "emoji": "🐒"
+        },
+        {
+          "label": "Marmoset",
+          "value": "marmoset",
+          "emoji": "🐵"
+        },
+        {
+          "label": "Chimpanzee",
+          "value": "chimpanzee",
+          "emoji": "🙉"
+        }
+      ],
+      "placeholder": null
     },
     {
+      "type": "question",
+      "documentId": "fixture-q-sex",
+      "slug": "sex",
+      "title": "Is your monkey a boy or a girl?",
+      "order": 20,
+      "kind": "single",
+      "options": [
+        {
+          "label": "Boy",
+          "value": "male",
+          "emoji": "👦"
+        },
+        {
+          "label": "Girl",
+          "value": "female",
+          "emoji": "👧"
+        }
+      ],
+      "placeholder": null
+    },
+    {
+      "type": "question",
+      "documentId": "fixture-q-name",
+      "slug": "name",
+      "title": "What's your monkey's name?",
+      "order": 30,
+      "kind": "text",
+      "options": [],
+      "placeholder": "e.g. Banana"
+    },
+    {
+      "type": "question",
       "documentId": "fixture-q-age",
-      "title": "How old is your monkey?",
-      "order": 2,
+      "slug": "age",
+      "title": "How old is {name}?",
+      "order": 40,
       "kind": "single",
       "options": [
-        { "label": "Baby — under 1 year", "value": "baby", "emoji": "🍼" },
-        { "label": "Youngster — 1 to 3 years", "value": "young", "emoji": "🧃" },
-        { "label": "Adult — 4 to 10 years", "value": "adult", "emoji": "🌴" },
-        { "label": "Wise elder — over 10", "value": "senior", "emoji": "🧓" }
-      ]
+        {
+          "label": "Baby — under 1 year",
+          "value": "baby",
+          "emoji": "🍼"
+        },
+        {
+          "label": "Youngster — 1 to 3 years",
+          "value": "youngster",
+          "emoji": "🧃"
+        },
+        {
+          "label": "Adult — 4 to 10 years",
+          "value": "adult",
+          "emoji": "🌴"
+        },
+        {
+          "label": "Wise elder — over 10",
+          "value": "elder",
+          "emoji": "🧓"
+        }
+      ],
+      "placeholder": null
     },
     {
+      "type": "question",
+      "documentId": "fixture-q-temperament",
+      "slug": "temperament",
+      "title": "How would you describe {name}?",
+      "order": 50,
+      "kind": "single",
+      "options": [
+        {
+          "label": "Calm and cuddly",
+          "value": "calm",
+          "emoji": "😌"
+        },
+        {
+          "label": "Playful bundle of energy",
+          "value": "playful",
+          "emoji": "🤸"
+        },
+        {
+          "label": "Stubborn little boss",
+          "value": "stubborn",
+          "emoji": "😤"
+        },
+        {
+          "label": "Shy and careful",
+          "value": "shy",
+          "emoji": "🙈"
+        }
+      ],
+      "placeholder": null
+    },
+    {
+      "type": "question",
       "documentId": "fixture-q-problems",
+      "slug": "problems",
       "title": "What causes chaos at home?",
-      "order": 3,
+      "order": 60,
       "kind": "multi",
       "options": [
-        { "label": "Raids the fruit bowl", "value": "steals-food", "emoji": "🍌" },
-        { "label": "Screeches at sunrise", "value": "screeching", "emoji": "📢" },
-        { "label": "Swings on the curtains", "value": "climbs-curtains", "emoji": "🪟" },
-        { "label": "Throws things at guests", "value": "throws-things", "emoji": "🥥" },
-        { "label": "Ignores their name", "value": "ignores-name", "emoji": "🙈" },
-        { "label": "Nibbles fingers", "value": "nibbles", "emoji": "🦷" }
-      ]
+        {
+          "label": "Raids the fruit bowl",
+          "value": "steals-food",
+          "emoji": "🍌"
+        },
+        {
+          "label": "Screeches at sunrise",
+          "value": "screeching",
+          "emoji": "📢"
+        },
+        {
+          "label": "Swings on the curtains",
+          "value": "climbs-curtains",
+          "emoji": "🪟"
+        },
+        {
+          "label": "Throws things at guests",
+          "value": "throws-things",
+          "emoji": "🥥"
+        },
+        {
+          "label": "Ignores their name",
+          "value": "ignores-name",
+          "emoji": "🙈"
+        },
+        {
+          "label": "Nibbles fingers",
+          "value": "nibbles",
+          "emoji": "🦷"
+        }
+      ],
+      "placeholder": null
     },
     {
+      "type": "info",
+      "documentId": "fixture-info-happier",
+      "order": 65,
+      "title": "Monkeys on a plan are happier",
+      "statValue": "+15%",
+      "statLabel": "happier after 8 weeks of daily lessons",
+      "body": "Short, regular practice turns chaos into routine. Owners who stick to a plan see the mood lift week by week.",
+      "baselineLabel": "Without a plan",
+      "withPlanLabel": "With Monkey Academy",
+      "footnote": "Illustrative data. Monkey Academy is a demo app."
+    },
+    {
+      "type": "question",
       "documentId": "fixture-q-goals",
+      "slug": "goals",
       "title": "What should we work on first?",
-      "order": 4,
+      "order": 70,
       "kind": "multi",
       "options": [
-        { "label": "Come when called", "value": "recall", "emoji": "📣" },
-        { "label": "Gentle hands", "value": "gentle-hands", "emoji": "🤲" },
-        { "label": "Quiet mornings", "value": "quiet-mornings", "emoji": "🌅" },
-        { "label": "Put toys back", "value": "tidy-up", "emoji": "🧺" },
-        { "label": "Calm around visitors", "value": "calm-visitors", "emoji": "🫖" },
-        { "label": "A party trick or two", "value": "tricks", "emoji": "🎩" }
-      ]
+        {
+          "label": "Come when called",
+          "value": "recall",
+          "emoji": "📣"
+        },
+        {
+          "label": "Gentle hands",
+          "value": "gentle-hands",
+          "emoji": "🤲"
+        },
+        {
+          "label": "Quiet mornings",
+          "value": "quiet-mornings",
+          "emoji": "🌅"
+        },
+        {
+          "label": "Put toys back",
+          "value": "tidy-up",
+          "emoji": "🧺"
+        },
+        {
+          "label": "Calm around visitors",
+          "value": "calm-visitors",
+          "emoji": "🫖"
+        },
+        {
+          "label": "A party trick or two",
+          "value": "tricks",
+          "emoji": "🎩"
+        }
+      ],
+      "placeholder": null
+    },
+    {
+      "type": "question",
+      "documentId": "fixture-q-daily-time",
+      "slug": "dailyTime",
+      "title": "How much time can you train each day?",
+      "order": 80,
+      "kind": "single",
+      "options": [
+        {
+          "label": "5 minutes",
+          "value": "5",
+          "emoji": "⏱️"
+        },
+        {
+          "label": "10 minutes",
+          "value": "10",
+          "emoji": "🕙"
+        },
+        {
+          "label": "15 minutes",
+          "value": "15",
+          "emoji": "🕒"
+        },
+        {
+          "label": "20 minutes or more",
+          "value": "20plus",
+          "emoji": "🏆"
+        }
+      ],
+      "placeholder": null
+    },
+    {
+      "type": "email",
+      "order": 90,
+      "title": "Where should we send {name}'s plan?",
+      "subtitle": "We'll save your plan to this email so you can open it in the app later.",
+      "placeholder": "you@example.com",
+      "marketingConsentLabel": "Send me training tips and offers (optional)",
+      "privacyNote": "We never share your email. You can unsubscribe at any time."
     }
   ],
   "plans": [

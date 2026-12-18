@@ -3,15 +3,20 @@ import type Stripe from 'stripe';
 /** POST body of the `checkout` Function URL (docs/contracts.md). */
 export type CheckoutRequest = {
   priceId: string;
-  /** key = question order as string ("1".."4") → selected option values */
+  /** key = question slug (e.g. `species`) → selected option values (kind 'text': one string) */
   answers: Record<string, string[]>;
+  /** Trimmed. PII: goes to Stripe as `customer_email` only — never into metadata, logs or Jira. */
+  email: string;
+  /** UUID generated in the browser; becomes the session's `client_reference_id`. */
+  funnelUserId: string;
+  marketingConsent: boolean;
 };
 
 export type ValidationResult =
   | { ok: true; value: CheckoutRequest }
   | { ok: false; error: 'invalid_request' };
 
-// Size limits: the quiz has 4 questions with a handful of options each, so anything
+// Size limits: the quiz has ~8 questions with a handful of options each, so anything
 // larger is not our client. Keeps metadata small and bounds the work per request.
 export const LIMITS = {
   maxPriceIdLength: 255,
@@ -19,7 +24,15 @@ export const LIMITS = {
   maxKeyLength: 64,
   maxValuesPerAnswer: 10,
   maxValueLength: 64,
+  maxEmailLength: 254,
+  maxNameLength: 20,
 } as const;
+
+/** Question slug, same rule as the CMS (docs/contracts.md). */
+export const SLUG_RE = /^[a-z][a-zA-Z0-9]{0,31}$/;
+/** Deliberately loose `local@domain.tld` shape check; Stripe does the real validation. */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Stripe metadata values are limited to 500 characters. */
 export const METADATA_VALUE_MAX = 500;
@@ -43,17 +56,23 @@ export function validateRequest(rawBody: string): ValidationResult {
   }
   if (!isPlainObject(parsed)) return INVALID;
 
-  const { priceId, answers } = parsed;
+  const { priceId, answers, email: rawEmail, funnelUserId, marketingConsent } = parsed;
   if (typeof priceId !== 'string' || priceId.length === 0) return INVALID;
   if (priceId.length > LIMITS.maxPriceIdLength) return INVALID;
   if (!isPlainObject(answers)) return INVALID;
+
+  if (typeof rawEmail !== 'string') return INVALID;
+  const email = rawEmail.trim();
+  if (email.length > LIMITS.maxEmailLength || !EMAIL_RE.test(email)) return INVALID;
+  if (typeof funnelUserId !== 'string' || !UUID_RE.test(funnelUserId)) return INVALID;
+  if (typeof marketingConsent !== 'boolean') return INVALID;
 
   const keys = Object.keys(answers);
   if (keys.length > LIMITS.maxAnswerKeys) return INVALID;
 
   const clean: Record<string, string[]> = {};
   for (const key of keys) {
-    if (key.length > LIMITS.maxKeyLength) return INVALID;
+    if (key.length > LIMITS.maxKeyLength || !SLUG_RE.test(key)) return INVALID;
     const values = answers[key];
     if (!Array.isArray(values) || values.length > LIMITS.maxValuesPerAnswer) return INVALID;
     for (const v of values) {
@@ -62,7 +81,15 @@ export function validateRequest(rawBody: string): ValidationResult {
     clean[key] = values as string[];
   }
 
-  return { ok: true, value: { priceId, answers: clean } };
+  // kind 'text' (the monkey's name): one trimmed value, 1–20 chars (docs/contracts.md).
+  if ('name' in clean) {
+    const [name, ...rest] = clean.name;
+    const trimmed = name?.trim() ?? '';
+    if (rest.length > 0 || trimmed.length < 1 || Array.from(trimmed).length > LIMITS.maxNameLength) return INVALID;
+    clean.name = [trimmed];
+  }
+
+  return { ok: true, value: { priceId, answers: clean, email, funnelUserId, marketingConsent } };
 }
 
 /** Parses `ALLOWED_PRICE_IDS` (comma-separated, whitespace tolerated). */
@@ -82,22 +109,31 @@ export function truncate(value: string, max = METADATA_VALUE_MAX): string {
 }
 
 /**
- * Session metadata per contract: `monkey` (species), `age`, `problems`, `goals`
- * (multi-selects comma-joined), from answer keys "1".."4". Empty values are omitted —
- * in Stripe an empty metadata value means "unset", so we don't send them at all.
+ * Session metadata per contract, mapped by question slug: `monkey` ← `species`, then
+ * `sex`, `name`, `age`, `temperament`, `problems`, `goals`, `dailyTime` (multi-selects
+ * comma-joined), plus `consent` ("true"/"false"). Unknown slugs are ignored. Empty values
+ * are omitted — in Stripe an empty metadata value means "unset", so we don't send them.
+ * The email is never put here (metadata shows up in the Dashboard, webhooks and Jira).
  */
-export function buildMetadata(answers: Record<string, string[]>): Record<string, string> {
-  const fields: Array<[name: string, key: string]> = [
-    ['monkey', '1'],
-    ['age', '2'],
-    ['problems', '3'],
-    ['goals', '4'],
+export function buildMetadata(
+  req: Pick<CheckoutRequest, 'answers' | 'marketingConsent'>,
+): Record<string, string> {
+  const fields: Array<[name: string, slug: string]> = [
+    ['monkey', 'species'],
+    ['sex', 'sex'],
+    ['name', 'name'],
+    ['age', 'age'],
+    ['temperament', 'temperament'],
+    ['problems', 'problems'],
+    ['goals', 'goals'],
+    ['dailyTime', 'dailyTime'],
   ];
   const metadata: Record<string, string> = {};
-  for (const [name, key] of fields) {
-    const joined = truncate((answers[key] ?? []).join(','));
+  for (const [name, slug] of fields) {
+    const joined = truncate((req.answers[slug] ?? []).join(','));
     if (joined) metadata[name] = joined;
   }
+  metadata.consent = String(req.marketingConsent);
   return metadata;
 }
 
@@ -133,6 +169,10 @@ export function buildSessionParams(
     // /success is UX only — the webhook is the source of truth for payment.
     success_url: `${base}/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${base}/paywall`,
-    metadata: buildMetadata(req.answers),
+    // Prefills Stripe's page; Stripe then stores it on the Customer. Not in metadata.
+    customer_email: req.email,
+    // Links the session (and, via the webhook, the subscriber) to the funnel user.
+    client_reference_id: req.funnelUserId,
+    metadata: buildMetadata(req),
   };
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useOnboarding } from '../../shared/api/useOnboarding';
 import { Screen } from '../../shared/ui/Screen';
-import { useQuiz } from '../quiz/store';
+import { selectReset, useQuiz } from '../quiz/store';
 import styles from './SuccessPage.module.css';
 
 const FALLBACK = {
@@ -14,7 +14,7 @@ const FALLBACK = {
  * Display-only. Payment truth lives in the Stripe webhook, never in this redirect.
  */
 export function SuccessPage() {
-  const reset = useQuiz((s) => s.reset);
+  const reset = useQuiz(selectReset);
   const onboarding = useOnboarding();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const copy = onboarding.data?.copy ?? FALLBACK;

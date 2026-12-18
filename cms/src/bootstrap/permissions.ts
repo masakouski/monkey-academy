@@ -9,6 +9,8 @@ const PUBLIC_ACTIONS = [
   'api::question.question.findOne',
   'api::plan.plan.find',
   'api::plan.plan.findOne',
+  'api::info-screen.info-screen.find',
+  'api::info-screen.info-screen.findOne',
   'api::onboarding-copy.onboarding-copy.find',
 ];
 

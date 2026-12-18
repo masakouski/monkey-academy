@@ -4,16 +4,46 @@ Shared shapes between `cms/`, `web/` and `functions/`. Any change here must be r
 
 ## `GET {CMS_URL}/api/onboarding` (custom Strapi endpoint)
 
+The funnel is one ordered list of steps of three types. `order` is one shared number space across all types (seed uses gaps: 10, 20, 30…, so an editor can insert 25 without renumbering).
+
 ```ts
 type QuizOption = { label: string; value: string; emoji?: string | null };
 
-type Question = {
+type QuestionStep = {
+  type: 'question';
   documentId: string;
-  title: string;
+  slug: string;              // stable answer key, /^[a-z][a-zA-Z0-9]{0,31}$/ — never derive keys from `order`
+  title: string;             // may contain the token {name} → replaced by the monkey's name (fallback "your monkey")
   order: number;
-  kind: 'single' | 'multi';
-  options: QuizOption[];
+  kind: 'single' | 'multi' | 'text';
+  options: QuizOption[];     // empty for kind 'text'
+  placeholder: string | null; // kind 'text' only, else null
 };
+
+type InfoStep = {
+  type: 'info';              // no answer, not counted in the progress bar
+  documentId: string;
+  order: number;
+  title: string;
+  statValue: string;         // "+15%"
+  statLabel: string;         // "happier after 8 weeks"
+  body: string;
+  baselineLabel: string;     // chart series: "Without a plan"
+  withPlanLabel: string;     // chart series: "With Monkey Academy"
+  footnote: string;          // "Illustrative data…" — the app is fictional, the number must say so
+};
+
+type EmailStep = {
+  type: 'email';             // exactly one per funnel; stored on the onboarding-copy single type
+  order: number;
+  title: string;
+  subtitle: string;
+  placeholder: string;
+  marketingConsentLabel: string;  // optional checkbox, unchecked by default
+  privacyNote: string;
+};
+
+type Step = QuestionStep | InfoStep | EmailStep;
 
 type Plan = {
   documentId: string;
@@ -36,14 +66,28 @@ type OnboardingCopy = {
 };
 
 type OnboardingResponse = {
-  questions: Question[];     // sorted by order asc, published only
+  steps: Step[];             // sorted by order asc, published only
   plans: Plan[];
   copy: OnboardingCopy;
 };
 ```
 
-Question order (seed content): 1 species (`single`), 2 age (`single`), 3 problems (`multi`), 4 goals (`multi`).
-Option `value`s for species: `capuchin`, `marmoset`, `chimpanzee`.
+Seed step order and slugs:
+
+| order | type | slug | kind | values |
+|---|---|---|---|---|
+| 10 | question | `species` | single | `capuchin`, `marmoset`, `chimpanzee` |
+| 20 | question | `sex` | single | `male`, `female` |
+| 30 | question | `name` | text | free text, trimmed, 1–20 chars |
+| 40 | question | `age` | single | `baby`, `youngster`, `adult`, `elder` |
+| 50 | question | `temperament` | single | `calm`, `playful`, `stubborn`, `shy` |
+| 60 | question | `problems` | multi | (seed values) |
+| 65 | info | — | — | "+15% happier" chart |
+| 70 | question | `goals` | multi | (seed values) |
+| 80 | question | `dailyTime` | single | `5`, `10`, `15`, `20plus` |
+| 90 | email | — | — | — |
+
+Progress bar counts question and email steps (9 in the seed); info steps are not counted.
 
 ## `POST {CHECKOUT_URL}` (Lambda `checkout`, Function URL)
 
@@ -51,17 +95,22 @@ Request:
 ```ts
 type CheckoutRequest = {
   priceId: string;                       // must be in allow-list
-  answers: Record<string, string[]>;     // key = question order as string ("1".."4") → selected option values
+  answers: Record<string, string[]>;     // key = question slug → selected values (kind 'text': one trimmed string)
+  email: string;                         // required, trimmed, ≤ 254 chars, x@y.z shape
+  funnelUserId: string;                  // UUID, generated in the browser, persisted
+  marketingConsent: boolean;
 };
 ```
 Response 200: `{ url: string }` (Stripe Checkout URL).
 Response 400: `{ error: 'invalid_request' | 'invalid_price' }`. 500: `{ error: 'internal' }`.
 
-Stripe session metadata (strings, ≤500 chars each): `monkey` (species value), `age`, `problems` (comma-joined), `goals` (comma-joined).
+Stripe session: `customer_email = email` (prefilled on Stripe's page), `client_reference_id = funnelUserId`.
+
+Stripe session metadata (strings, ≤500 chars each, empty values omitted), mapped **by slug**: `monkey` ← `species`, `sex`, `name`, `age`, `temperament`, `problems` (comma-joined), `goals` (comma-joined), `dailyTime`, `consent` (`"true"`/`"false"`). Unknown slugs are ignored. **The email never goes into metadata, logs or Jira.**
 
 ## Stripe webhook → Jira
 
-Event: `checkout.session.completed` with `payment_status === 'paid'`. Jira issue: project `MONK`, issuetype `Task`, summary `New subscriber: <monkey>, goals: <goals>`, labels `['stripe-<event.id>']` (+ `demo` in prod).
+Event: `checkout.session.completed` with `payment_status === 'paid'`. Jira issue: project `MONK`, issuetype `Task`, summary `New subscriber: <monkey>, goals: <goals>`, labels `['stripe-<event.id>']` (+ `demo` in prod). Description (ADF) lists the metadata fields present (name, species, sex, age, temperament, problems, goals, daily time, consent) and the Stripe customer ID; no email.
 
 Signature is verified with the webhook signing secret only (static `Stripe.webhooks.constructEvent`); the webhook has no Stripe secret key.
 

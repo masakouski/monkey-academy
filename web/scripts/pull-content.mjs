@@ -26,8 +26,8 @@ try {
 const problems = checkOnboarding(data);
 if (problems.length) fail(`content is not shippable:\n  - ${problems.join('\n  - ')}`);
 
-data.questions.sort((a, b) => a.order - b.order);
+data.steps.sort((a, b) => a.order - b.order);
 await writeFile(out, `${JSON.stringify(data, null, 2)}\n`);
 console.log(
-  `content:pull wrote ${data.questions.length} questions and ${data.plans.length} plans to src/content/onboarding.snapshot.json`,
+  `content:pull wrote ${data.steps.length} steps and ${data.plans.length} plans to src/content/onboarding.snapshot.json`,
 );

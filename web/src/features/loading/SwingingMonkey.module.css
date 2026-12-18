@@ -1,0 +1,172 @@
+.scene {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  height: auto;
+  overflow: hidden;
+}
+
+.branch {
+  fill: none;
+  stroke: var(--color-vine);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.vine {
+  fill: none;
+  stroke: var(--color-vine);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.leaf {
+  fill: var(--color-leaf);
+}
+
+.fur {
+  fill: var(--color-fur);
+}
+
+.skin {
+  fill: var(--color-fur-light);
+}
+
+.limb {
+  fill: none;
+  stroke: var(--color-fur);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+
+.eye {
+  fill: var(--color-ink);
+}
+
+.mouth {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+/* Every animated element runs one full cycle, shifted per slot by --slot-delay (set inline). */
+.swing,
+.hang,
+.fly {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation-duration: var(--swing-cycle);
+  animation-delay: var(--slot-delay);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+/* The vine (with the hanging monkey inside) rotates around its top. */
+.swing {
+  animation-name: vineSwing;
+}
+
+.hang {
+  opacity: 0;
+  animation-name: hangVisible;
+  animation-timing-function: step-end;
+}
+
+.fly {
+  opacity: 0;
+  animation-name: flyPath, flyVisible;
+  animation-timing-function: linear, step-end;
+}
+
+@keyframes vineSwing {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-out;
+  }
+  6% {
+    transform: rotate(-26deg);
+    animation-timing-function: ease-in-out;
+  }
+  15% {
+    transform: rotate(22deg);
+    animation-timing-function: ease-in;
+  }
+  24.5% {
+    transform: rotate(-32deg); /* release */
+    animation-timing-function: ease-in-out;
+  }
+  30% {
+    transform: rotate(14deg);
+    animation-timing-function: ease-in-out;
+  }
+  37% {
+    transform: rotate(-7deg);
+    animation-timing-function: ease-in-out;
+  }
+  45% {
+    transform: rotate(3deg);
+    animation-timing-function: ease-in-out;
+  }
+  53%,
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes hangVisible {
+  0% {
+    opacity: 1;
+  }
+  24.5%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Parabola from the release point (47.7, 76.3; rotated −32° like the vine) to the next catch point (120, 90). */
+@keyframes flyPath {
+  0%,
+  24.5% {
+    transform: translate(47.7px, 76.3px) rotate(-32deg);
+  }
+  26.71% {
+    transform: translate(65.8px, 57.3px) rotate(-22deg);
+  }
+  28.92% {
+    transform: translate(83.9px, 53.2px) rotate(-12deg);
+  }
+  31.12% {
+    transform: translate(101.9px, 64.1px) rotate(-4deg);
+  }
+  33.33%,
+  100% {
+    transform: translate(120px, 90px) rotate(0deg);
+  }
+}
+
+@keyframes flyVisible {
+  0% {
+    opacity: 0;
+  }
+  24.5% {
+    opacity: 1;
+  }
+  33.33%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Still frame: the monkey hangs on the middle vine. */
+@media (prefers-reduced-motion: reduce) {
+  .swing,
+  .hang,
+  .fly {
+    animation: none;
+  }
+
+  .slot[data-slot='1'] .hang {
+    opacity: 1;
+  }
+}

@@ -2,13 +2,41 @@
 
 export type QuizOption = { label: string; value: string; emoji?: string | null };
 
-export type Question = {
+export type QuestionStep = {
+  type: 'question';
   documentId: string;
-  title: string;
+  slug: string;              // stable answer key, /^[a-z][a-zA-Z0-9]{0,31}$/ — never derive keys from `order`
+  title: string;             // may contain {name} → the monkey's name (fallback "your monkey")
   order: number;
-  kind: 'single' | 'multi';
-  options: QuizOption[];
+  kind: 'single' | 'multi' | 'text';
+  options: QuizOption[];     // empty for kind 'text'
+  placeholder: string | null; // kind 'text' only
 };
+
+export type InfoStep = {
+  type: 'info';              // no answer, not counted in the progress bar
+  documentId: string;
+  order: number;
+  title: string;
+  statValue: string;
+  statLabel: string;
+  body: string;
+  baselineLabel: string;
+  withPlanLabel: string;
+  footnote: string;
+};
+
+export type EmailStep = {
+  type: 'email';
+  order: number;
+  title: string;
+  subtitle: string;
+  placeholder: string;
+  marketingConsentLabel: string;
+  privacyNote: string;
+};
+
+export type Step = QuestionStep | InfoStep | EmailStep;
 
 export type Plan = {
   documentId: string;
@@ -31,14 +59,17 @@ export type OnboardingCopy = {
 };
 
 export type OnboardingResponse = {
-  questions: Question[];     // sorted by order asc, published only
+  steps: Step[];             // sorted by order asc, published only
   plans: Plan[];
   copy: OnboardingCopy;
 };
 
 export type CheckoutRequest = {
   priceId: string;                       // must be in allow-list
-  answers: Record<string, string[]>;     // key = question order as string ("1".."4") → selected option values
+  answers: Record<string, string[]>;     // key = question slug → selected values
+  email: string;                         // required, ≤ 254 chars
+  funnelUserId: string;                  // UUID, persisted in the browser
+  marketingConsent: boolean;
 };
 
 export type CheckoutResponse = { url: string };

@@ -1,9 +1,11 @@
 {
-  "questions": [
+  "steps": [
     {
+      "type": "question",
       "documentId": "pjo78l8nidqpda1dfyavwwwz",
+      "slug": "species",
       "title": "Who is your monkey?",
-      "order": 1,
+      "order": 10,
       "kind": "single",
       "options": [
         {
@@ -21,12 +23,46 @@
           "value": "chimpanzee",
           "emoji": "🦍"
         }
-      ]
+      ],
+      "placeholder": null
     },
     {
+      "type": "question",
+      "documentId": "m3p70bos9edp7smnyuojvall",
+      "slug": "sex",
+      "title": "Is your monkey a boy or a girl?",
+      "order": 20,
+      "kind": "single",
+      "options": [
+        {
+          "label": "Boy",
+          "value": "male",
+          "emoji": "👦"
+        },
+        {
+          "label": "Girl",
+          "value": "female",
+          "emoji": "👧"
+        }
+      ],
+      "placeholder": null
+    },
+    {
+      "type": "question",
+      "documentId": "om2skttu8p4aw9gawz0ryh00",
+      "slug": "name",
+      "title": "What's your monkey's name?",
+      "order": 30,
+      "kind": "text",
+      "options": [],
+      "placeholder": "e.g. Banana"
+    },
+    {
+      "type": "question",
       "documentId": "k7jk1bhrkxbns24dp7wv512k",
-      "title": "How old is your monkey?",
-      "order": 2,
+      "slug": "age",
+      "title": "How old is {name}?",
+      "order": 40,
       "kind": "single",
       "options": [
         {
@@ -49,12 +85,46 @@
           "value": "elder",
           "emoji": "🧓"
         }
-      ]
+      ],
+      "placeholder": null
     },
     {
+      "type": "question",
+      "documentId": "qe7ufx1hxotmiaj2shdy1ixu",
+      "slug": "temperament",
+      "title": "How would you describe {name}?",
+      "order": 50,
+      "kind": "single",
+      "options": [
+        {
+          "label": "Calm and cuddly",
+          "value": "calm",
+          "emoji": "😌"
+        },
+        {
+          "label": "Playful bundle of energy",
+          "value": "playful",
+          "emoji": "🤸"
+        },
+        {
+          "label": "Stubborn little boss",
+          "value": "stubborn",
+          "emoji": "😤"
+        },
+        {
+          "label": "Shy and careful",
+          "value": "shy",
+          "emoji": "🙈"
+        }
+      ],
+      "placeholder": null
+    },
+    {
+      "type": "question",
       "documentId": "yapebc47kdahdb0sxfedwxpt",
-      "title": "What drives you bananas?",
-      "order": 3,
+      "slug": "problems",
+      "title": "What drives you bananas about {name}?",
+      "order": 60,
       "kind": "multi",
       "options": [
         {
@@ -82,12 +152,27 @@
           "value": "fridge-raids",
           "emoji": "🧊"
         }
-      ]
+      ],
+      "placeholder": null
     },
     {
+      "type": "info",
+      "documentId": "twgps7ux66up8p4k5zf0zrtj",
+      "order": 65,
+      "title": "Monkeys on a plan are happier",
+      "statValue": "+15%",
+      "statLabel": "happier after 8 weeks of daily lessons",
+      "body": "A few minutes of practice every day turns chaos into routine. Monkeys love knowing what comes next, and their mood climbs week after week.",
+      "baselineLabel": "Without a plan",
+      "withPlanLabel": "With Monkey Academy",
+      "footnote": "Illustrative data. Monkey Academy is a demo app."
+    },
+    {
+      "type": "question",
       "documentId": "xm70ev670r6rvtxgbrl7lker",
-      "title": "What should your monkey learn?",
-      "order": 4,
+      "slug": "goals",
+      "title": "What should {name} learn?",
+      "order": 70,
       "kind": "multi",
       "options": [
         {
@@ -115,7 +200,48 @@
           "value": "fetch-remote",
           "emoji": "📺"
         }
-      ]
+      ],
+      "placeholder": null
+    },
+    {
+      "type": "question",
+      "documentId": "bdwsp77br3sl5tcsu7m48rkd",
+      "slug": "dailyTime",
+      "title": "How much time can you train each day?",
+      "order": 80,
+      "kind": "single",
+      "options": [
+        {
+          "label": "5 minutes",
+          "value": "5",
+          "emoji": "⏱️"
+        },
+        {
+          "label": "10 minutes",
+          "value": "10",
+          "emoji": "🕙"
+        },
+        {
+          "label": "15 minutes",
+          "value": "15",
+          "emoji": "🕒"
+        },
+        {
+          "label": "20 minutes or more",
+          "value": "20plus",
+          "emoji": "🏆"
+        }
+      ],
+      "placeholder": null
+    },
+    {
+      "type": "email",
+      "order": 90,
+      "title": "Where should we send {name}'s plan?",
+      "subtitle": "We'll save your plan to this email so you can open it in the app later.",
+      "placeholder": "you@example.com",
+      "marketingConsentLabel": "Send me training tips and offers (optional)",
+      "privacyNote": "We never share your email. You can unsubscribe at any time."
     }
   ],
   "plans": [

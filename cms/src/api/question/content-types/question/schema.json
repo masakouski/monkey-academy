@@ -10,9 +10,11 @@
   "options": { "draftAndPublish": true },
   "pluginOptions": {},
   "attributes": {
+    "slug": { "type": "string", "required": true, "unique": true, "regex": "^[a-z][a-zA-Z0-9]{0,31}$" },
     "title": { "type": "string", "required": true },
     "order": { "type": "integer", "required": true },
-    "kind": { "type": "enumeration", "enum": ["single", "multi"], "required": true, "default": "single" },
+    "kind": { "type": "enumeration", "enum": ["single", "multi", "text"], "required": true, "default": "single" },
+    "placeholder": { "type": "string" },
     "options": { "type": "component", "repeatable": true, "component": "quiz.option" }
   }
 }

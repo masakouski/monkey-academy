@@ -14,6 +14,15 @@
   --color-accent: #ffc93c;
   --color-accent-soft: #fff1c7;
   --color-fur: #8a5a3b;
+  --color-fur-light: #e8c9a6;
+  --color-vine: #4f7a34;
+  --color-leaf: #6aa84f;
+  --color-chart-baseline: #a3aca7;
+  --color-chart-grid: #ece4d6;
+
+  /* progress bar: one colour, current step semi-transparent until Next */
+  --color-progress-done: var(--color-fur);
+  --color-progress-current: rgb(138 90 59 / 25%);
   --color-danger: #c2412d;
   --color-danger-soft: #fde8e4;
   --color-focus: #1e6fd9;
@@ -60,6 +69,7 @@
   /* motion */
   --duration-fast: 120ms;
   --duration-base: 220ms;
+  --duration-draw: 1200ms;
   --easing: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -67,5 +77,6 @@
   :root {
     --duration-fast: 0ms;
     --duration-base: 0ms;
+    --duration-draw: 0ms;
   }
 }

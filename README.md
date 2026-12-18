@@ -6,8 +6,8 @@ A web onboarding funnel for a fictional monkey-training app: quiz, personalised 
 
 ## What it does
 
-1. **Quiz**: species (capuchin / marmoset / chimpanzee), then age, problems and goals (single- and multi-choice steps).
-2. **"Building your plan"**: a loading screen with a lazily loaded Lottie animation.
+1. **Quiz**: 9 counted steps: species, sex, the monkey's name (text), age, temperament, problems, goals, daily training time and an email step. An info screen after the problems step shows an animated "+15% happier" chart (illustrative data) and isn't counted in the progress bar. Titles can use `{name}`, so later questions read "How old is Banana?".
+2. **"Building your plan"**: a loading screen where a monkey swings from vine to vine (SVG + CSS drawn in code). A Lottie file, if one is added, is lazy-loaded instead.
 3. **Paywall**: monthly and yearly plans with a summary of the quiz answers.
 4. **Stripe Checkout** (hosted, Test mode, `mode: 'subscription'`), then `/success`.
 5. **Back office**: Stripe sends `checkout.session.completed`, and a webhook Lambda creates a Jira issue in project `MONK` (`New subscriber: <monkey>, goals: <goals>`), at most once per Stripe event.
@@ -124,6 +124,8 @@ Deployment needs AWS, Stripe and Jira accounts. See [`infra/README.md`](infra/RE
 
 **Plain `fetch` instead of TanStack Query.** The app makes one read (onboarding content, cached in memory after the first load) and one mutation (create checkout). A small hook with loading, error and retry states covers it without an extra dependency. TanStack Query would be worth it once there are many queries, caching rules or background refetching.
 
+**Answers keyed by a stable question slug, not by position.** Version 1 keyed answers by question `order` ("1".."4"), and `checkout`, the paywall summary and the contract all assumed that mapping. Adding "sex" as step 2 would have written it into Stripe's `age` metadata with no error. Each question now has a `slug` (`species`, `sex`, `age`…), and the API returns one ordered `steps` list (question, info, email) with gaps in `order` (10, 20, 30…), so an editor can insert a screen without renumbering. A one-off, idempotent Strapi upgrade step moved the existing content over without touching the plans' real price IDs, and the browser store migrates persisted v1 answers the same way.
+
 **Contract-first, independent npm packages instead of workspaces.** `docs/contracts.md` fixes the HTTP shapes before any code exists, so the CMS, web and functions could be built in parallel. Separate packages keep each deploy unit's dependencies isolated (for example, `infra/` and `cms/` stay on TypeScript 5.x for Pulumi and Strapi, while `web/` and `functions/` use 7.x). The cost is that the types are mirrored by hand (`web/src/shared/api/types.ts`) instead of being shared.
 
 **Strapi 5 Document Service middleware instead of lifecycle hooks.** Strapi 5 recommends Document Service middlewares over DB lifecycles, which fire per locale and draft/publish row and are easy to get wrong. A middleware registered in `register()` rejects any Plan whose `stripePriceId` doesn't start with `price_`, whether it's created through the admin, REST or the seed.
@@ -138,14 +140,15 @@ Deployment needs AWS, Stripe and Jira accounts. See [`infra/README.md`](infra/RE
 - Strapi isn't hosted. It runs locally only, with SQLite, and the demo ships a committed content snapshot.
 - Checkout works only on the production demo domain and `localhost:5173`. Vercel preview deployments get random URLs that aren't in the Function URL's CORS list.
 - Lambda bundles aren't minified (on purpose, for readable CloudWatch stack traces), so they are about 2 MB each.
-- The Lottie asset `web/public/monkey.lottie` is a placeholder and isn't committed. Until it's added, the loading screen shows a CSS-only fallback animation.
+- No `web/public/monkey.lottie` is committed. The loading screen uses the SVG swinging-monkey scene; the Lottie path is only used if that file exists.
+- The email is collected and sent to Stripe as `customer_email`, but nothing is emailed yet (no sending domain). Matching the paid user with an app account is planned (`docs/plans/backlog.md`, B2).
 
 ## Testing
 
 | Package | Tests | Covers |
 |---|---|---|
-| `functions/` | **89** in 6 files | Request validation and price allow-list, return URL per allow-listed origin, Stripe session params and metadata limits, HTTP helpers (base64 bodies), the webhook (real Stripe signatures with a test secret, bad and missing signature, ignored and unpaid events, duplicate, in-progress and Jira-failure paths), DynamoDB idempotency against an in-memory fake with a controllable clock (stale-lock reclaim at exactly 5 minutes), the Jira client and ADF builder |
-| `web/` | **41** in 6 files | Quiz store (persist, answers), paywall summary helpers, content source selection, the content-snapshot validator, checkout API client (error mapping, https-only redirect), and a flow integration test through the router |
+| `functions/` | **154** in 6 files | Answer keys by question slug, email / funnel-user-ID / consent validation, `customer_email` and `client_reference_id` on the session, a check that the email never reaches logs, metadata or Jira, request validation and price allow-list, return URL per allow-listed origin, Stripe session params and metadata limits, HTTP helpers (base64 bodies), the webhook (real Stripe signatures with a test secret, bad and missing signature, ignored and unpaid events, duplicate, in-progress and Jira-failure paths), DynamoDB idempotency against an in-memory fake with a controllable clock (stale-lock reclaim at exactly 5 minutes), the Jira client and ADF builder |
+| `web/` | **101** in 9 files | Progress bar (done vs current step, hidden on info screens), step rules per step type, `{name}` titles, email and name validation, store migration v1→v2 (order keys → slugs), quiz store (persist, answers), paywall summary helpers, content source selection, the content-snapshot validator, checkout API client (error mapping, https-only redirect), and a flow integration test through the router |
 
 ```sh
 (cd functions && npm test && npm run typecheck)

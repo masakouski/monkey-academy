@@ -1,0 +1,22 @@
+{
+  "kind": "collectionType",
+  "collectionName": "info_screens",
+  "info": {
+    "singularName": "info-screen",
+    "pluralName": "info-screens",
+    "displayName": "Info Screen",
+    "description": "Non-question funnel step with a stat and a chart (shares the order space with questions)"
+  },
+  "options": { "draftAndPublish": true },
+  "pluginOptions": {},
+  "attributes": {
+    "title": { "type": "string", "required": true },
+    "order": { "type": "integer", "required": true },
+    "statValue": { "type": "string", "required": true },
+    "statLabel": { "type": "string", "required": true },
+    "body": { "type": "text", "required": true },
+    "baselineLabel": { "type": "string", "required": true },
+    "withPlanLabel": { "type": "string", "required": true },
+    "footnote": { "type": "string", "required": true }
+  }
+}

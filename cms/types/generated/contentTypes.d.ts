@@ -480,11 +480,47 @@ export interface AdminUser extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiInfoScreenInfoScreen extends Struct.CollectionTypeSchema {
+  collectionName: 'info_screens';
+  info: {
+    description: 'Non-question funnel step with a stat and a chart (shares the order space with questions)';
+    displayName: 'Info Screen';
+    pluralName: 'info-screens';
+    singularName: 'info-screen';
+  };
+  options: {
+    draftAndPublish: true;
+  };
+  attributes: {
+    baselineLabel: Schema.Attribute.String & Schema.Attribute.Required;
+    body: Schema.Attribute.Text & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    footnote: Schema.Attribute.String & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::info-screen.info-screen'
+    > &
+      Schema.Attribute.Private;
+    order: Schema.Attribute.Integer & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    statLabel: Schema.Attribute.String & Schema.Attribute.Required;
+    statValue: Schema.Attribute.String & Schema.Attribute.Required;
+    title: Schema.Attribute.String & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    withPlanLabel: Schema.Attribute.String & Schema.Attribute.Required;
+  };
+}
+
 export interface ApiOnboardingCopyOnboardingCopy
   extends Struct.SingleTypeSchema {
   collectionName: 'onboarding_copies';
   info: {
-    description: 'Screen titles and paywall texts';
+    description: 'Screen titles, paywall texts and the email step';
     displayName: 'Onboarding Copy';
     pluralName: 'onboarding-copies';
     singularName: 'onboarding-copy';
@@ -497,6 +533,12 @@ export interface ApiOnboardingCopyOnboardingCopy
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     ctaLabel: Schema.Attribute.String & Schema.Attribute.Required;
+    emailMarketingConsentLabel: Schema.Attribute.String;
+    emailPlaceholder: Schema.Attribute.String;
+    emailPrivacyNote: Schema.Attribute.Text;
+    emailStepOrder: Schema.Attribute.Integer;
+    emailSubtitle: Schema.Attribute.Text;
+    emailTitle: Schema.Attribute.String;
     loadingTitle: Schema.Attribute.String & Schema.Attribute.Required;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -563,7 +605,7 @@ export interface ApiQuestionQuestion extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    kind: Schema.Attribute.Enumeration<['single', 'multi']> &
+    kind: Schema.Attribute.Enumeration<['single', 'multi', 'text']> &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'single'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
@@ -574,7 +616,11 @@ export interface ApiQuestionQuestion extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     options: Schema.Attribute.Component<'quiz.option', true>;
     order: Schema.Attribute.Integer & Schema.Attribute.Required;
+    placeholder: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
+    slug: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
     title: Schema.Attribute.String & Schema.Attribute.Required;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -1117,6 +1163,7 @@ declare module '@strapi/strapi' {
       'admin::transfer-token': AdminTransferToken;
       'admin::transfer-token-permission': AdminTransferTokenPermission;
       'admin::user': AdminUser;
+      'api::info-screen.info-screen': ApiInfoScreenInfoScreen;
       'api::onboarding-copy.onboarding-copy': ApiOnboardingCopyOnboardingCopy;
       'api::plan.plan': ApiPlanPlan;
       'api::question.question': ApiQuestionQuestion;

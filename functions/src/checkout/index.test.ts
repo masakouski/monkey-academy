@@ -29,9 +29,24 @@ const ENV = {
   WEB_URL: 'http://localhost:5173/',
 };
 
+const EMAIL = 'jane.doe@example.com';
+const FUNNEL_USER_ID = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
+
 const validBody = {
   priceId: PRICE,
-  answers: { '1': ['capuchin'], '2': ['1-3'], '3': ['biting', 'screaming'], '4': ['tricks'] },
+  answers: {
+    species: ['capuchin'],
+    sex: ['male'],
+    name: ['Banana'],
+    age: ['youngster'],
+    temperament: ['calm'],
+    problems: ['biting', 'screaming'],
+    goals: ['tricks'],
+    dailyTime: ['10'],
+  },
+  email: EMAIL,
+  funnelUserId: FUNNEL_USER_ID,
+  marketingConsent: true,
 };
 
 const post = (body: string, isBase64Encoded = false) =>
@@ -75,7 +90,7 @@ describe('checkout handler', () => {
   });
 
   it('returns 400 invalid_request on wrong shape', async () => {
-    const res = await post(JSON.stringify({ priceId: PRICE, answers: { '1': 'capuchin' } }));
+    const res = await post(JSON.stringify({ ...validBody, answers: { species: 'capuchin' } }));
     expect(res.statusCode).toBe(400);
     expect(parse(res)).toEqual({ error: 'invalid_request' });
   });
@@ -101,7 +116,85 @@ describe('checkout handler', () => {
       line_items: [{ price: PRICE, quantity: 1 }],
       success_url: 'http://localhost:5173/success?session_id={CHECKOUT_SESSION_ID}',
       cancel_url: 'http://localhost:5173/paywall',
-      metadata: { monkey: 'capuchin', age: '1-3', problems: 'biting,screaming', goals: 'tricks' },
+      customer_email: EMAIL,
+      client_reference_id: FUNNEL_USER_ID,
+      metadata: {
+        monkey: 'capuchin',
+        sex: 'male',
+        name: 'Banana',
+        age: 'youngster',
+        temperament: 'calm',
+        problems: 'biting,screaming',
+        goals: 'tricks',
+        dailyTime: '10',
+        consent: 'true',
+      },
+    });
+  });
+
+  it('returns 400 invalid_request on a bad email, uuid or consent', async () => {
+    for (const patch of [
+      { email: 'not-an-email' },
+      { funnelUserId: 'nope' },
+      { marketingConsent: 'yes' },
+      { answers: { '1': ['capuchin'] } },
+    ]) {
+      const res = await post(JSON.stringify({ ...validBody, ...patch }));
+      expect(res.statusCode).toBe(400);
+      expect(parse(res)).toEqual({ error: 'invalid_request' });
+    }
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  describe('never logs the email', () => {
+    // Every console channel the logger can write to, across success, validation and error paths.
+    const allOutput = () =>
+      [console.log, console.warn, console.error, console.info, console.debug]
+        .flatMap((fn) => (vi.isMockFunction(fn) ? fn.mock.calls : []))
+        .map((args) => args.map(String).join(' '))
+        .join('\n');
+
+    beforeEach(() => {
+      vi.spyOn(console, 'info').mockImplementation(() => {});
+      vi.spyOn(console, 'debug').mockImplementation(() => {});
+    });
+
+    it.each<[string, () => void, Record<string, unknown>, number]>([
+      ['success', () => {}, {}, 200],
+      ['invalid request (bad uuid)', () => {}, { funnelUserId: 'bad' }, 400],
+      ['invalid request (bad email)', () => {}, { email: `${EMAIL} x` }, 400],
+      ['invalid price', () => {}, { priceId: 'price_evil' }, 400],
+      [
+        'Stripe error that echoes the email in its message',
+        () =>
+          mockCreate.mockRejectedValue(
+            Object.assign(new Error(`Invalid email address: ${EMAIL}`), {
+              type: 'StripeInvalidRequestError',
+              code: 'email_invalid',
+              statusCode: 400,
+              requestId: 'req_stripe_2',
+              param: 'customer_email',
+              raw: { message: `Invalid email address: ${EMAIL}` },
+            }),
+          ),
+        {},
+        500,
+      ],
+      ['SSM error', () => mockGetSecret.mockRejectedValueOnce(new Error('AccessDenied')), {}, 500],
+      [
+        'session without url',
+        () => mockCreate.mockResolvedValue({ id: 'cs_test_3', url: null, customer_email: EMAIL }),
+        {},
+        500,
+      ],
+    ])('%s', async (_label, arrange, patch, status) => {
+      arrange();
+      const res = await post(JSON.stringify({ ...validBody, ...patch }));
+      expect(res.statusCode).toBe(status);
+      const out = allOutput();
+      expect(out.length).toBeGreaterThan(0); // the path did log something
+      expect(out).not.toContain(EMAIL);
+      expect(out).not.toContain('jane.doe');
     });
   });
 

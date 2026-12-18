@@ -8,33 +8,28 @@
   text-align: center;
 }
 
-.animation,
-.fallback {
+.lottieSlot {
+  position: relative;
   width: 14rem;
   height: 14rem;
 }
 
-.fallback {
+.animation {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.animation.ready {
+  opacity: 1;
+}
+
+/* SVG scene shown over the (still invisible) Lottie canvas until the file has loaded. */
+.lottieCover {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 60%, var(--color-accent-soft), transparent 70%);
-}
-
-.fallbackMonkey {
-  font-size: 6rem;
-  line-height: 1;
-  transform-origin: 50% 0;
-  animation: swing 1.4s ease-in-out infinite alternate;
-}
-
-@keyframes swing {
-  from {
-    transform: rotate(-12deg);
-  }
-  to {
-    transform: rotate(12deg);
-  }
 }
 
 .title {
@@ -58,7 +53,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+  background: var(--color-progress-done);
   transform-origin: left;
   animation: fill linear forwards;
   animation-duration: inherit;

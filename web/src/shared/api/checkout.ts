@@ -13,18 +13,32 @@ const MESSAGES: Record<CheckoutErrorResponse['error'], string> = {
   internal: 'Our payment service hiccuped. Please try again in a moment.',
 };
 
+/** Trimmed values, empty ones dropped (kind 'text' answers are typed by hand). */
+function cleanAnswers(answers: Record<string, string[]>): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [slug, values] of Object.entries(answers)) {
+    const kept = values.map((v) => v.trim()).filter(Boolean);
+    if (kept.length > 0) out[slug] = kept;
+  }
+  return out;
+}
+
 /**
  * POSTs to the `checkout` Lambda (docs/contracts.md) and resolves with the Stripe Checkout URL.
  * The caller does the redirect. Throws CheckoutError with a human-readable message.
+ * The email travels only in this request body: never logged, never in a URL.
  */
-export async function startCheckout(
-  priceId: string,
-  answers: Record<string, string[]>,
-): Promise<string> {
+export async function startCheckout(request: CheckoutRequest): Promise<string> {
   const endpoint = import.meta.env.VITE_CHECKOUT_URL;
   if (!endpoint) throw new CheckoutError('Checkout not configured.');
 
-  const body: CheckoutRequest = { priceId, answers };
+  const body: CheckoutRequest = {
+    priceId: request.priceId,
+    answers: cleanAnswers(request.answers),
+    email: request.email.trim(),
+    funnelUserId: request.funnelUserId,
+    marketingConsent: request.marketingConsent === true,
+  };
   let res: Response;
   try {
     res = await fetch(endpoint, {

@@ -29,25 +29,45 @@ export function adfFromFields(fields: Array<[label: string, value: string]>): Ad
   };
 }
 
-/** Subscriber details from Stripe session metadata (see docs/contracts.md). */
+/** Subscriber details from a Checkout Session (see docs/contracts.md). */
 export type SubscriberInfo = {
-  monkey: string;
-  age: string;
-  problems: string;
-  goals: string;
+  /** Session metadata as written by `checkout`; only the allow-listed keys below are used. */
+  metadata: Record<string, string>;
+  /** `session.customer` id; null when Stripe created no Customer. */
+  customerId: string | null;
   checkoutSessionId: string;
   stripeEventId: string;
 };
 
+/**
+ * Metadata key → Jira label. An allow-list on purpose: unknown metadata keys never reach Jira,
+ * so PII added to metadata by mistake (e.g. an email) can't leak into the issue.
+ */
+const SUBSCRIBER_FIELDS: Array<[key: string, label: string]> = [
+  ['name', 'Name'],
+  ['monkey', 'Species'],
+  ['sex', 'Sex'],
+  ['age', 'Age'],
+  ['temperament', 'Temperament'],
+  ['problems', 'Problems'],
+  ['goals', 'Goals'],
+  ['dailyTime', 'Daily time'],
+  ['consent', 'Marketing consent'],
+];
+
+/** Lists the metadata fields that are present, then the Stripe IDs. Never an email. */
 export function buildSubscriberDescription(info: SubscriberInfo): AdfDoc {
-  return adfFromFields([
-    ['Species', info.monkey],
-    ['Age', info.age],
-    ['Problems', info.problems],
-    ['Goals', info.goals],
+  const fields: Array<[string, string]> = [];
+  for (const [key, label] of SUBSCRIBER_FIELDS) {
+    const value = Object.hasOwn(info.metadata, key) ? info.metadata[key] : undefined;
+    if (value) fields.push([label, value]);
+  }
+  fields.push(
+    ['Stripe customer', info.customerId ?? ''],
     ['Stripe Checkout Session', info.checkoutSessionId],
     ['Stripe event', info.stripeEventId],
-  ]);
+  );
+  return adfFromFields(fields);
 }
 
 // --- Client ----------------------------------------------------------------------------

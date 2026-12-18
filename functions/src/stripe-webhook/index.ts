@@ -137,11 +137,10 @@ export async function handler(event: FunctionUrlEvent): Promise<FunctionUrlResul
         projectKey,
         summary,
         labels: [label, ...extraLabels()],
+        // Never session.customer_details.email: no email in Jira (docs/contracts.md).
         description: buildSubscriberDescription({
-          monkey,
-          age: meta.age ?? '',
-          problems: meta.problems ?? '',
-          goals: meta.goals ?? '',
+          metadata: meta,
+          customerId: customerIdOf(session.customer),
           checkoutSessionId: session.id,
           stripeEventId: eventId,
         }),
@@ -182,6 +181,12 @@ export async function handler(event: FunctionUrlEvent): Promise<FunctionUrlResul
 
 function errMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/** `session.customer` is an id, or an object when expanded (not for webhooks, but typed so). */
+function customerIdOf(customer: Stripe.Checkout.Session['customer']): string | null {
+  if (!customer) return null;
+  return typeof customer === 'string' ? customer : customer.id;
 }
 
 function extraLabels(): string[] {

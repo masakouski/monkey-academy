@@ -8,11 +8,11 @@ export class OnboardingError extends Error {
 }
 
 function normalize(data: OnboardingResponse): OnboardingResponse {
-  if (!data || !Array.isArray(data.questions) || !Array.isArray(data.plans) || !data.copy) {
+  if (!data || !Array.isArray(data.steps) || !Array.isArray(data.plans) || !data.copy) {
     throw new OnboardingError('Onboarding content has an unexpected shape.');
   }
-  // The contract promises sorted questions; sort anyway so a CMS slip can't scramble the quiz.
-  return { ...data, questions: [...data.questions].sort((a, b) => a.order - b.order) };
+  // The contract promises sorted steps; sort anyway so a CMS slip can't scramble the funnel.
+  return { ...data, steps: [...data.steps].sort((a, b) => a.order - b.order) };
 }
 
 async function fetchFromCms(signal?: AbortSignal): Promise<OnboardingResponse> {
@@ -33,7 +33,8 @@ async function loadFixture(): Promise<OnboardingResponse> {
 // Published Strapi content, pulled with `npm run content:pull` (the public demo ships this).
 async function loadSnapshot(): Promise<OnboardingResponse> {
   const mod = await import('../../content/onboarding.snapshot.json');
-  return mod.default as OnboardingResponse;
+  // `unknown` first: a snapshot pulled before a contract change has a different JSON type; normalize() rejects it.
+  return mod.default as unknown as OnboardingResponse;
 }
 
 export type ContentSource = 'cms' | 'snapshot' | 'fixture';

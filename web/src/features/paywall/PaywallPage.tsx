@@ -1,26 +1,50 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { CheckoutError, startCheckout } from '../../shared/api/checkout';
 import { useOnboarding } from '../../shared/api/useOnboarding';
 import { Button } from '../../shared/ui/Button';
 import { Screen } from '../../shared/ui/Screen';
 import { StatusMessage } from '../../shared/ui/StatusMessage';
-import { selectAnswers, selectSelectedPlanId, useQuiz } from '../quiz/store';
+import { firstIncompleteStep } from '../quiz/steps';
+import {
+  selectAnswers,
+  selectEmail,
+  selectFunnelUserId,
+  selectGoTo,
+  selectMarketingConsent,
+  selectSelectedPlanId,
+  selectSelectPlan,
+  useQuiz,
+} from '../quiz/store';
 import { PlanOption } from './PlanOption';
-import { isQuizComplete, resolveSelectedPlan, summarizeAnswers } from './summary';
+import { resolveSelectedPlan, summarizeAnswers } from './summary';
 import styles from './PaywallPage.module.css';
 
 export function PaywallPage() {
   const onboarding = useOnboarding();
   const answers = useQuiz(selectAnswers);
+  const email = useQuiz(selectEmail);
+  const marketingConsent = useQuiz(selectMarketingConsent);
+  const funnelUserId = useQuiz(selectFunnelUserId);
   const selectedPlanId = useQuiz(selectSelectedPlanId);
-  const selectPlan = useQuiz((s) => s.selectPlan);
+  const selectPlan = useQuiz(selectSelectPlan);
+  const goTo = useQuiz(selectGoTo);
+  const navigate = useNavigate();
 
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
-  const ready = onboarding.status === 'success';
+  // Index of the first unfinished step (-1 = complete); null while content loads.
+  const incomplete = onboarding.data ? firstIncompleteStep(onboarding.data.steps, answers, email) : null;
+  const ready = incomplete === -1;
+
+  useEffect(() => {
+    if (incomplete === null || incomplete === -1) return;
+    goTo(incomplete); // send the user back to exactly the step that still needs input
+    navigate('/', { replace: true });
+  }, [incomplete, goTo, navigate]);
+
   useEffect(() => {
     if (ready) titleRef.current?.focus();
   }, [ready]);
@@ -40,18 +64,24 @@ export function PaywallPage() {
     );
   }
 
-  const { questions, plans, copy } = onboarding.data;
-  if (!isQuizComplete(questions, answers)) return <Navigate to="/" replace />;
+  if (!ready) return null; // the redirect effect runs right after this render
 
+  const { steps, plans, copy } = onboarding.data;
   const plan = resolveSelectedPlan(plans, selectedPlanId);
-  const summary = summarizeAnswers(questions, answers);
+  const summary = summarizeAnswers(steps, answers);
 
   const handleCheckout = async () => {
     if (!plan) return;
     setPending(true);
     setError(null);
     try {
-      const url = await startCheckout(plan.stripePriceId, answers);
+      const url = await startCheckout({
+        priceId: plan.stripePriceId,
+        answers,
+        email,
+        funnelUserId,
+        marketingConsent,
+      });
       window.location.assign(url); // keep `pending` — we're leaving the page
     } catch (err) {
       setError(err instanceof CheckoutError ? err.message : 'Something went wrong. Please try again.');

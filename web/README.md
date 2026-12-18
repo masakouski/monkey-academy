@@ -2,7 +2,9 @@
 
 Vite + React + TypeScript. Zustand (`persist`), CSS Modules + design tokens, React Router, Lottie via `@lottiefiles/dotlottie-react` (lazy-loaded).
 
-Flow: `/` quiz → `/loading` → `/paywall` → Stripe Checkout → `/success`.
+Flow: `/` funnel steps → `/loading` → `/paywall` → Stripe Checkout → `/success`.
+
+The funnel is one ordered `steps` list from the CMS (`docs/contracts.md`): `question` (single / multi / text), `info` (stat + illustrative chart, not counted in the progress bar) and one `email` step. Answers are keyed by question **slug**; titles may contain `{name}` (the monkey's name, fallback "your monkey"). The store (`features/quiz/store.ts`, persist version 2) also keeps the email, the opt-in marketing consent (default off) and a browser-generated `funnelUserId` (UUID, sent as Stripe's `client_reference_id`). `/success` clears everything except the `funnelUserId`. The email is never logged or put in a URL.
 
 ## Run
 
@@ -32,7 +34,7 @@ npm run content:pull                          # Strapi at http://localhost:1337
 CMS_URL=https://cms.example npm run content:pull
 ```
 
-Fetches `/api/onboarding`, validates it (`scripts/content-check.mjs`: required fields, real `price_` IDs and not the seed's `price_REPLACE_*`, at most one highlighted plan) and writes `src/content/onboarding.snapshot.json`. Nothing is written if validation fails. Commit the file; Vercel rebuilds on push. Keep `onboarding.json` as is: the tests depend on it.
+Fetches `/api/onboarding`, validates it (`scripts/content-check.mjs`: step shapes and slugs, exactly one email step, at least one question, real `price_` IDs and not the seed's `price_REPLACE_*`, at most one highlighted plan) and writes `src/content/onboarding.snapshot.json`. Nothing is written if validation fails. Commit the file; Vercel rebuilds on push. Keep `onboarding.json` as is: the tests depend on it.
 
 ## Deploy (Vercel)
 
@@ -44,8 +46,9 @@ Fetches `/api/onboarding`, validates it (`scripts/content-check.mjs`: required f
 src/
   app/            router (App.tsx) + flow integration test
   features/
-    quiz/         store.ts (Zustand), QuizPage, QuestionStep
-    loading/      LoadingPage, MonkeyAnimation (lazy chunk), MonkeyFallback
+    quiz/         store.ts (Zustand), steps.ts + validation.ts (pure rules), QuizPage (step engine),
+                  QuestionStep, TextQuestionStep, InfoStep + MoodChart (SVG), EmailStep
+    loading/      LoadingPage, SwingingMonkey (SVG + CSS), MonkeyAnimation (lazy Lottie chunk), lottieAsset
     paywall/      PaywallPage, PlanOption, summary.ts (pure helpers)
     success/      SuccessPage (resets the store on mount)
   shared/
@@ -56,11 +59,16 @@ src/
 scripts/          pull-content.mjs (content:pull), content-check.mjs (+ test)
 ```
 
-## Lottie animation — placeholder
+## Loading animation
 
-The loading screen loads **`public/monkey.lottie`**, which is **not committed yet**. Drop an original
-(or properly licensed) `.lottie` file at that path. Until then the player fails to load and the screen
-shows a CSS-only swinging-monkey fallback, so the flow still works.
+The default is **`SwingingMonkey`**: an original SVG scene animated with CSS keyframes only (a monkey swings
+from vine to vine and wraps around; one loop = `LOADING_DURATION_MS`, 4 s). With `prefers-reduced-motion: reduce`
+it is a still frame.
+
+Optional Lottie: drop an original or licensed file at **`public/monkey.lottie`**. The loading page first checks
+that the file exists (a `HEAD` request that ignores the SPA's `index.html` fallback); only then is the
+`MonkeyAnimation` chunk (Lottie runtime + WASM) loaded, with the SVG scene shown until the file has loaded and
+again if it fails. Without the file the Lottie chunk is never downloaded.
 
 The renderer WASM is bundled from `@lottiefiles/dotlottie-web` (pinned to the version
 `dotlottie-react` uses) via `setWasmUrl`, so nothing is fetched from a CDN at runtime.

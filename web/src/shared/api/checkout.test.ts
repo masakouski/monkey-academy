@@ -2,7 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CheckoutError, startCheckout } from './checkout';
 
 const ENDPOINT = 'https://checkout.lambda-url.eu-north-1.on.aws/';
-const answers = { '1': ['capuchin'], '4': ['tricks'] };
+const answers = { species: ['capuchin'], goals: ['tricks'] };
+const FUNNEL_USER_ID = '1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b';
+const request = (priceId = 'price_x') => ({
+  priceId,
+  answers,
+  email: 'kim@example.com',
+  funnelUserId: FUNNEL_USER_ID,
+  marketingConsent: false,
+});
 
 function mockFetch(status: number, body: unknown) {
   const fn = vi.fn().mockResolvedValue(
@@ -30,16 +38,41 @@ describe('startCheckout', () => {
     vi.stubEnv('VITE_CHECKOUT_URL', ENDPOINT);
   });
 
-  it('POSTs { priceId, answers } as JSON and resolves with the Stripe url', async () => {
+  it('POSTs the contract body as JSON and resolves with the Stripe url', async () => {
     const fetchFn = mockFetch(200, { url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
 
-    await expect(startCheckout('price_fixture_monthly', answers)).resolves.toBe(
+    await expect(startCheckout(request('price_fixture_monthly'))).resolves.toBe(
       'https://checkout.stripe.com/c/pay/cs_test_1',
     );
     expect(fetchFn).toHaveBeenCalledWith(ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ priceId: 'price_fixture_monthly', answers }),
+      body: JSON.stringify({
+        priceId: 'price_fixture_monthly',
+        answers,
+        email: 'kim@example.com',
+        funnelUserId: FUNNEL_USER_ID,
+        marketingConsent: false,
+      }),
+    });
+  });
+
+  it('trims the email and text answers, drops empty answers and keeps consent', async () => {
+    const fetchFn = mockFetch(200, { url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
+    await startCheckout({
+      ...request(),
+      answers: { name: ['  Banana '], species: ['capuchin'], goals: [] },
+      email: '  kim@example.com ',
+      marketingConsent: true,
+    });
+    const [url, init] = fetchFn.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(ENDPOINT); // the email never goes into the URL
+    expect(JSON.parse(init.body as string)).toEqual({
+      priceId: 'price_x',
+      answers: { name: ['Banana'], species: ['capuchin'] },
+      email: 'kim@example.com',
+      funnelUserId: FUNNEL_USER_ID,
+      marketingConsent: true,
     });
   });
 
@@ -49,7 +82,7 @@ describe('startCheckout', () => {
     ['internal', 500, /payment service hiccuped/i],
   ] as const)('maps error code %s to a friendly message', async (code, status, message) => {
     mockFetch(status, { error: code });
-    const err = await errorOf(startCheckout('price_x', answers));
+    const err = await errorOf(startCheckout(request()));
     expect(err.message).toMatch(message);
   });
 
@@ -59,26 +92,26 @@ describe('startCheckout', () => {
     ['non-JSON body', 502, 'Bad Gateway'],
   ])('falls back to the internal message for %s', async (_label, status, body) => {
     mockFetch(status, body);
-    const err = await errorOf(startCheckout('price_x', answers));
+    const err = await errorOf(startCheckout(request()));
     expect(err.message).toMatch(/payment service hiccuped/i);
   });
 
   it('rejects a 200 response without an https url', async () => {
     mockFetch(200, { url: 'javascript:alert(1)' });
-    const err = await errorOf(startCheckout('price_x', answers));
+    const err = await errorOf(startCheckout(request()));
     expect(err.message).toMatch(/payment service hiccuped/i);
   });
 
   it('reports network failures', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    const err = await errorOf(startCheckout('price_x', answers));
+    const err = await errorOf(startCheckout(request()));
     expect(err.message).toMatch(/could not reach/i);
   });
 
   it('fails without calling fetch when VITE_CHECKOUT_URL is not set', async () => {
     vi.stubEnv('VITE_CHECKOUT_URL', '');
     const fetchFn = mockFetch(200, {});
-    const err = await errorOf(startCheckout('price_x', answers));
+    const err = await errorOf(startCheckout(request()));
     expect(err.message).toBe('Checkout not configured.');
     expect(fetchFn).not.toHaveBeenCalled();
   });

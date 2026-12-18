@@ -1,16 +1,18 @@
 import type { Ref } from 'react';
-import type { Question } from '../../shared/api/types';
+import type { QuestionStep as Question } from '../../shared/api/types';
 import styles from './QuestionStep.module.css';
 
 type Props = {
   question: Question;
+  /** Title with `{name}` already filled in. */
+  title: string;
   selected: string[];
   onChange: (values: string[]) => void;
   headingRef?: Ref<HTMLHeadingElement>;
 };
 
 /** Native radio (single) / checkbox (multi) group inside a fieldset — the legend holds the focusable heading. */
-export function QuestionStep({ question, selected, onChange, headingRef }: Props) {
+export function QuestionStep({ question, title, selected, onChange, headingRef }: Props) {
   const isMulti = question.kind === 'multi';
   const name = `q-${question.documentId}`;
   const hintId = `${name}-hint`;
@@ -27,7 +29,7 @@ export function QuestionStep({ question, selected, onChange, headingRef }: Props
     <fieldset className={styles.fieldset} aria-describedby={hintId}>
       <legend className={styles.legend}>
         <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
-          {question.title}
+          {title}
         </h1>
       </legend>
       <p id={hintId} className={styles.hint}>

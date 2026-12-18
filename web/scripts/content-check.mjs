@@ -11,8 +11,62 @@ const COPY_KEYS = [
   'successText',
 ];
 
+const INFO_KEYS = ['statValue', 'statLabel', 'body', 'baselineLabel', 'withPlanLabel', 'footnote'];
+const EMAIL_KEYS = ['placeholder', 'privacyNote'];
+const SLUG = /^[a-z][a-zA-Z0-9]{0,31}$/;
+
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
+
+/**
+ * Steps per docs/contracts.md: question (single|multi|text), info, email.
+ * @param {unknown[]} steps
+ * @param {string[]} problems
+ */
+function checkSteps(steps, problems) {
+  const slugs = new Set();
+  let questions = 0;
+  let emails = 0;
+
+  steps.forEach((s, i) => {
+    const at = `steps[${i}]`;
+    if (!isObject(s)) return problems.push(`${at}: not an object`);
+    if (!Number.isInteger(s.order)) problems.push(`${at}.order: not an integer`);
+    if (!isText(s.title)) problems.push(`${at}.title: missing`);
+
+    if (s.type === 'question') {
+      questions++;
+      if (typeof s.slug !== 'string' || !SLUG.test(s.slug)) {
+        problems.push(`${at}.slug: must match ${SLUG}`);
+      } else if (slugs.has(s.slug)) {
+        problems.push(`${at}.slug: duplicate "${s.slug}"`);
+      } else {
+        slugs.add(s.slug);
+      }
+      if (s.kind === 'text') {
+        if (Array.isArray(s.options) && s.options.length > 0) problems.push(`${at}.options: kind text has no options`);
+      } else if (s.kind === 'single' || s.kind === 'multi') {
+        if (!Array.isArray(s.options) || s.options.length === 0) {
+          problems.push(`${at}.options: expected a non-empty array`);
+        } else if (!s.options.every((o) => isObject(o) && isText(o.label) && isText(o.value))) {
+          problems.push(`${at}.options: every option needs label and value`);
+        }
+      } else {
+        problems.push(`${at}.kind: must be single|multi|text`);
+      }
+    } else if (s.type === 'info') {
+      for (const key of INFO_KEYS) if (!isText(s[key])) problems.push(`${at}.${key}: missing`);
+    } else if (s.type === 'email') {
+      emails++;
+      for (const key of EMAIL_KEYS) if (!isText(s[key])) problems.push(`${at}.${key}: missing`);
+    } else {
+      problems.push(`${at}.type: must be question|info|email`);
+    }
+  });
+
+  if (questions === 0) problems.push('steps: expected at least one question');
+  if (emails !== 1) problems.push(`steps: expected exactly one email step, found ${emails}`);
+}
 
 /**
  * @param {unknown} data
@@ -22,22 +76,11 @@ export function checkOnboarding(data) {
   if (!isObject(data)) return ['response is not a JSON object'];
   const problems = [];
 
-  const { questions, plans, copy } = data;
-  if (!Array.isArray(questions) || questions.length === 0) {
-    problems.push('questions: expected a non-empty array');
+  const { steps, plans, copy } = data;
+  if (!Array.isArray(steps) || steps.length === 0) {
+    problems.push('steps: expected a non-empty array');
   } else {
-    questions.forEach((q, i) => {
-      const at = `questions[${i}]`;
-      if (!isObject(q)) return problems.push(`${at}: not an object`);
-      if (!isText(q.title)) problems.push(`${at}.title: missing`);
-      if (!Number.isInteger(q.order)) problems.push(`${at}.order: not an integer`);
-      if (q.kind !== 'single' && q.kind !== 'multi') problems.push(`${at}.kind: must be single|multi`);
-      if (!Array.isArray(q.options) || q.options.length === 0) {
-        problems.push(`${at}.options: expected a non-empty array`);
-      } else if (!q.options.every((o) => isObject(o) && isText(o.label) && isText(o.value))) {
-        problems.push(`${at}.options: every option needs label and value`);
-      }
-    });
+    checkSteps(steps, problems);
   }
 
   if (!Array.isArray(plans) || plans.length === 0) {

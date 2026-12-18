@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { QUIZ_STORAGE_KEY, useQuiz } from './store';
+import { migrateQuizState, newFunnelUserId, QUIZ_STORAGE_KEY, QUIZ_STORE_VERSION, useQuiz } from './store';
 
 const get = () => useQuiz.getState();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 describe('quiz store', () => {
   beforeEach(() => {
@@ -9,34 +10,48 @@ describe('quiz store', () => {
     localStorage.clear();
   });
 
-  it('starts at step 0 with no answers and no plan', () => {
-    expect(get().step).toBe(0);
-    expect(get().answers).toEqual({});
-    expect(get().selectedPlanId).toBeNull();
+  it('starts at step 0 with no answers, no email, consent off and no plan', () => {
+    expect(get()).toMatchObject({
+      step: 0,
+      answers: {},
+      email: '',
+      marketingConsent: false,
+      selectedPlanId: null,
+    });
+  });
+
+  it('has a UUID funnel user id from the first load', () => {
+    expect(get().funnelUserId).toMatch(UUID);
   });
 
   describe('answer', () => {
-    it('stores values under the question order as a string key', () => {
-      get().answer(1, ['capuchin']);
-      get().answer('3', ['screeching', 'nibbles']);
-      expect(get().answers).toEqual({ '1': ['capuchin'], '3': ['screeching', 'nibbles'] });
+    it('stores values under the question slug', () => {
+      get().answer('species', ['capuchin']);
+      get().answer('problems', ['screeching', 'nibbles']);
+      expect(get().answers).toEqual({ species: ['capuchin'], problems: ['screeching', 'nibbles'] });
     });
 
     it('replaces a previous answer for the same question', () => {
-      get().answer(1, ['capuchin']);
-      get().answer(1, ['marmoset']);
-      expect(get().answers['1']).toEqual(['marmoset']);
+      get().answer('species', ['capuchin']);
+      get().answer('species', ['marmoset']);
+      expect(get().answers.species).toEqual(['marmoset']);
     });
 
     it('does not keep a reference to the caller array', () => {
       const values = ['recall'];
-      get().answer(4, values);
+      get().answer('goals', values);
       values.push('tricks');
-      expect(get().answers['4']).toEqual(['recall']);
+      expect(get().answers.goals).toEqual(['recall']);
     });
   });
 
-  describe('next / back', () => {
+  it('setEmail and setMarketingConsent store the values', () => {
+    get().setEmail('kim@example.com');
+    get().setMarketingConsent(true);
+    expect(get()).toMatchObject({ email: 'kim@example.com', marketingConsent: true });
+  });
+
+  describe('next / back / goTo', () => {
     it('next advances one step', () => {
       get().next();
       get().next();
@@ -44,8 +59,8 @@ describe('quiz store', () => {
     });
 
     it('next clamps to the last step when the total is known', () => {
-      for (let i = 0; i < 10; i++) get().next(4);
-      expect(get().step).toBe(3);
+      for (let i = 0; i < 12; i++) get().next(10);
+      expect(get().step).toBe(9);
     });
 
     it('back goes one step back and never below 0', () => {
@@ -56,11 +71,18 @@ describe('quiz store', () => {
       expect(get().step).toBe(0);
     });
 
+    it('goTo jumps to a step and never below 0', () => {
+      get().goTo(5);
+      expect(get().step).toBe(5);
+      get().goTo(-3);
+      expect(get().step).toBe(0);
+    });
+
     it('keeps answers when moving between steps', () => {
-      get().answer(1, ['chimpanzee']);
+      get().answer('species', ['chimpanzee']);
       get().next();
       get().back();
-      expect(get().answers['1']).toEqual(['chimpanzee']);
+      expect(get().answers.species).toEqual(['chimpanzee']);
     });
   });
 
@@ -69,18 +91,87 @@ describe('quiz store', () => {
     expect(get().selectedPlanId).toBe('plan-yearly');
   });
 
-  it('reset clears step, answers and plan', () => {
-    get().answer(1, ['capuchin']);
+  it('reset clears the quiz incl. the email, but keeps the funnel user id', () => {
+    const id = get().funnelUserId;
+    get().answer('species', ['capuchin']);
+    get().setEmail('kim@example.com');
+    get().setMarketingConsent(true);
     get().next();
     get().selectPlan('plan-yearly');
     get().reset();
-    expect(get()).toMatchObject({ step: 0, answers: {}, selectedPlanId: null });
+    expect(get()).toMatchObject({
+      step: 0,
+      answers: {},
+      email: '',
+      marketingConsent: false,
+      selectedPlanId: null,
+      funnelUserId: id,
+    });
   });
 
-  it('persists data (not actions) to localStorage', () => {
-    get().answer(2, ['adult']);
+  it('persists data (not actions) to localStorage with version 2', () => {
+    get().answer('age', ['adult']);
+    get().setEmail('kim@example.com');
     get().next();
     const saved = JSON.parse(localStorage.getItem(QUIZ_STORAGE_KEY) ?? '{}');
-    expect(saved.state).toEqual({ step: 1, answers: { '2': ['adult'] }, selectedPlanId: null });
+    expect(saved.version).toBe(QUIZ_STORE_VERSION);
+    expect(saved.state).toEqual({
+      step: 1,
+      answers: { age: ['adult'] },
+      email: 'kim@example.com',
+      marketingConsent: false,
+      funnelUserId: get().funnelUserId,
+      selectedPlanId: null,
+    });
+  });
+});
+
+describe('persist migration v1 → v2', () => {
+  it('maps order keys to slugs, resets the step and adds the new fields', () => {
+    const v1 = {
+      step: 3,
+      answers: { '1': ['capuchin'], '2': ['adult'], '3': ['nibbles'], '4': ['recall', 'tricks'], '9': ['x'] },
+      selectedPlanId: 'plan-yearly',
+    };
+    const migrated = migrateQuizState(v1, 1);
+    expect(migrated).toMatchObject({
+      step: 0,
+      answers: { species: ['capuchin'], age: ['adult'], problems: ['nibbles'], goals: ['recall', 'tricks'] },
+      email: '',
+      marketingConsent: false,
+      selectedPlanId: 'plan-yearly',
+    });
+    expect(migrated.funnelUserId).toMatch(UUID);
+  });
+
+  it('survives an empty v1 state', () => {
+    expect(migrateQuizState(undefined, 1)).toMatchObject({ step: 0, answers: {}, selectedPlanId: null });
+  });
+
+  it('rehydrates a stored v1 entry through the store', async () => {
+    localStorage.setItem(
+      QUIZ_STORAGE_KEY,
+      JSON.stringify({ version: 1, state: { step: 2, answers: { '1': ['marmoset'] }, selectedPlanId: null } }),
+    );
+    await useQuiz.persist.rehydrate();
+    expect(get()).toMatchObject({ step: 0, answers: { species: ['marmoset'] }, email: '', marketingConsent: false });
+    expect(get().funnelUserId).toMatch(UUID);
+  });
+
+  it('replaces a corrupted funnel user id on rehydrate', async () => {
+    localStorage.setItem(
+      QUIZ_STORAGE_KEY,
+      JSON.stringify({ version: 2, state: { step: 0, answers: {}, funnelUserId: 'not-a-uuid' } }),
+    );
+    await useQuiz.persist.rehydrate();
+    expect(get().funnelUserId).toMatch(UUID);
+  });
+});
+
+describe('newFunnelUserId', () => {
+  it('returns distinct v4 UUIDs', () => {
+    const a = newFunnelUserId();
+    expect(a).toMatch(UUID);
+    expect(newFunnelUserId()).not.toBe(a);
   });
 });

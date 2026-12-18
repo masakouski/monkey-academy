@@ -5,7 +5,7 @@
     "singularName": "onboarding-copy",
     "pluralName": "onboarding-copies",
     "displayName": "Onboarding Copy",
-    "description": "Screen titles and paywall texts"
+    "description": "Screen titles, paywall texts and the email step"
   },
   "options": { "draftAndPublish": true },
   "pluginOptions": {},
@@ -16,6 +16,12 @@
     "paywallSubtitle": { "type": "text", "required": true },
     "ctaLabel": { "type": "string", "required": true },
     "successTitle": { "type": "string", "required": true },
-    "successText": { "type": "text", "required": true }
+    "successText": { "type": "text", "required": true },
+    "emailStepOrder": { "type": "integer" },
+    "emailTitle": { "type": "string" },
+    "emailSubtitle": { "type": "text" },
+    "emailPlaceholder": { "type": "string" },
+    "emailMarketingConsentLabel": { "type": "string" },
+    "emailPrivacyNote": { "type": "text" }
   }
 }

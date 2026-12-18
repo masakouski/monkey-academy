@@ -32,6 +32,7 @@ function stripeEventPayload(
   type: string,
   metadata: Record<string, string> = {},
   paymentStatus: string = 'paid',
+  session: Record<string, unknown> = {},
 ) {
   return JSON.stringify({
     id: 'evt_test_123',
@@ -43,17 +44,39 @@ function stripeEventPayload(
     request: { id: null, idempotency_key: null },
     type,
     data: {
-      object: { id: 'cs_test_abc', object: 'checkout.session', payment_status: paymentStatus, metadata },
+      object: {
+        id: 'cs_test_abc',
+        object: 'checkout.session',
+        payment_status: paymentStatus,
+        customer: null,
+        metadata,
+        ...session,
+      },
     },
   });
 }
 
 const META = {
   monkey: 'capuchin',
-  age: '1-3',
+  sex: 'female',
+  name: 'Banana',
+  age: 'youngster',
+  temperament: 'playful',
   problems: 'steals_bananas,screams',
   goals: 'stop_stealing,calm',
+  dailyTime: '15',
+  consent: 'true',
 };
+
+const CUSTOMER_EMAIL = 'jane.doe@example.com';
+
+/** Plain-text lines of the ADF description sent to Jira in the create-issue call. */
+function descriptionLines(callIndex = 1): string[] {
+  const { fields } = JSON.parse(fetchMock.mock.calls[callIndex]![1]?.body as string);
+  return fields.description.content.map((p: { content: Array<{ text: string }> }) =>
+    p.content.map((t) => t.text).join(''),
+  );
+}
 
 function signedRequest(payload: string, opts: { base64?: boolean; secret?: string } = {}) {
   const signature = Stripe.webhooks.generateTestHeaderString({
@@ -238,7 +261,9 @@ describe('stripe-webhook handler', () => {
       { status: 201, body: { id: '10042', key: 'MONK-42', self: 'x' } },
     );
 
-    const res = await handler(signedRequest(stripeEventPayload('checkout.session.completed', META)));
+    const res = await handler(
+      signedRequest(stripeEventPayload('checkout.session.completed', META, 'paid', { customer: 'cus_test_9' })),
+    );
     expect(res.statusCode).toBe(200);
     expect(body(res)).toEqual({ issueKey: 'MONK-42' });
 
@@ -265,10 +290,16 @@ describe('stripe-webhook handler', () => {
       },
     );
     expect(lines).toEqual([
+      'Name: Banana',
       'Species: capuchin',
-      'Age: 1-3',
+      'Sex: female',
+      'Age: youngster',
+      'Temperament: playful',
       'Problems: steals_bananas,screams',
       'Goals: stop_stealing,calm',
+      'Daily time: 15',
+      'Marketing consent: true',
+      'Stripe customer: cus_test_9',
       'Stripe Checkout Session: cs_test_abc',
       'Stripe event: evt_test_123',
     ]);
@@ -301,6 +332,67 @@ describe('stripe-webhook handler', () => {
     expect(res.statusCode).toBe(200);
     const { fields } = JSON.parse(fetchMock.mock.calls[1]![1]?.body as string);
     expect(fields.summary).toBe('New subscriber: unknown, goals: unknown');
+  });
+
+  it('lists only the metadata fields present; null customer shows a dash', async () => {
+    jiraResponses(
+      { status: 200, body: { issues: [] } },
+      { status: 201, body: { id: '1', key: 'MONK-7' } },
+    );
+    const res = await handler(
+      signedRequest(stripeEventPayload('checkout.session.completed', { monkey: 'marmoset', goals: 'calm' })),
+    );
+    expect(res.statusCode).toBe(200);
+    expect(descriptionLines()).toEqual([
+      'Species: marmoset',
+      'Goals: calm',
+      'Stripe customer: —',
+      'Stripe Checkout Session: cs_test_abc',
+      'Stripe event: evt_test_123',
+    ]);
+  });
+
+  it('takes the customer id from an expanded customer object', async () => {
+    jiraResponses(
+      { status: 200, body: { issues: [] } },
+      { status: 201, body: { id: '1', key: 'MONK-8' } },
+    );
+    await handler(
+      signedRequest(
+        stripeEventPayload('checkout.session.completed', META, 'paid', {
+          customer: { id: 'cus_expanded_1', object: 'customer', email: CUSTOMER_EMAIL },
+        }),
+      ),
+    );
+    expect(descriptionLines()).toContain('Stripe customer: cus_expanded_1');
+  });
+
+  it('never puts an email into Jira or the logs', async () => {
+    jiraResponses(
+      { status: 200, body: { issues: [] } },
+      { status: 201, body: { id: '1', key: 'MONK-9' } },
+    );
+    const res = await handler(
+      signedRequest(
+        stripeEventPayload(
+          'checkout.session.completed',
+          // Unknown metadata keys are not copied to Jira, even if PII slipped into metadata.
+          { ...META, email: CUSTOMER_EMAIL },
+          'paid',
+          {
+            customer: 'cus_test_9',
+            customer_email: CUSTOMER_EMAIL,
+            customer_details: { email: CUSTOMER_EMAIL, name: 'Jane Doe' },
+          },
+        ),
+      ),
+    );
+    expect(res.statusCode).toBe(200);
+    const createBody = fetchMock.mock.calls[1]![1]?.body as string;
+    expect(createBody).not.toContain(CUSTOMER_EMAIL);
+    expect(createBody).not.toContain('jane.doe');
+    expect(logs.join('\n')).not.toContain(CUSTOMER_EMAIL);
+    expect(JSON.parse(createBody).fields.summary).toBe('New subscriber: capuchin, goals: stop_stealing, calm');
   });
 
   it('returns 500 when Jira fails, so Stripe retries', async () => {

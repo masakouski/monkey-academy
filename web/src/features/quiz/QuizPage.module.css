@@ -14,3 +14,8 @@
   font-weight: var(--font-weight-semibold);
   color: var(--color-primary);
 }
+
+/* Keeps the Back button on the left when the progress bar is hidden (info steps). */
+.spacer {
+  flex: 1;
+}

@@ -1,0 +1,151 @@
+.figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--color-chart-grid);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.axis {
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+}
+
+.tick {
+  fill: var(--color-ink-muted);
+  font-size: 11px;
+  font-weight: var(--font-weight-semibold);
+}
+
+/* pathLength=1 on the paths: dash 1 + offset 1 = hidden, offset 0 = fully drawn. */
+.line {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: draw var(--duration-draw) ease-out both;
+}
+
+.baseline {
+  stroke: var(--color-chart-baseline);
+}
+
+.plan {
+  stroke: var(--color-fur);
+}
+
+.face,
+.legend {
+  animation: fadeIn var(--duration-base) ease-out var(--duration-draw) both;
+}
+
+.head {
+  stroke-width: 2;
+}
+
+.ear {
+  stroke-width: 2;
+}
+
+.faceNeutral .head,
+.faceNeutral .ear {
+  fill: var(--color-surface-muted);
+  stroke: var(--color-chart-baseline);
+}
+
+.faceHappy .head,
+.faceHappy .ear {
+  fill: var(--color-fur-light);
+  stroke: var(--color-fur);
+}
+
+.eye {
+  fill: var(--color-ink);
+}
+
+.mouth {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  width: 1rem;
+  height: 0.25rem;
+  border-radius: var(--radius-pill);
+}
+
+.swatchPlan {
+  background: var(--color-fur);
+}
+
+.swatchBaseline {
+  background: var(--color-chart-baseline);
+}
+
+.footnote {
+  font-size: var(--font-size-xs);
+  color: var(--color-ink-muted);
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line,
+  .face,
+  .legend {
+    animation: none;
+  }
+}
