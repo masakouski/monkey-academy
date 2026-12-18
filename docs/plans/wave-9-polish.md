@@ -1,6 +1,6 @@
 # Wave 9 — Polish after the wave-8 demo
 
-**Status:** built and verified locally 2026-12-18. Deploy pending the user's OK. Small enough that the orchestrator did it alone, without subagents.
+**Status:** deployed 2026-12-18. Live checkout: name `banana` → `Banana`, 3 months + 15% → $21.24. Small enough that the orchestrator did it alone, without subagents.
 
 ## Requests (user, 2026-12-18)
 1. The pet's name always starts with a capital letter.
