@@ -14,3 +14,7 @@ config:
   monkey-academy:jiraBaseUrl:
     secure: AAABAPSI3XSS22MdZh+NuwqTVeXhuA9ADM4prtvGkuk6ZM0lv695Pi/oDHyL2kE6hkVltKY5F2GViugyEBewLg==
   monkey-academy:githubOidcSubPrefix: repo:masakouski@55365352/monkey-academy@1465330904
+  monkey-academy:allowedOrigins:
+    - http://localhost:5173
+    - https://monkey-academy-iota.vercel.app
+  monkey-academy:webUrl: https://monkey-academy-iota.vercel.app
