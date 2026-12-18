@@ -97,7 +97,7 @@ describe('validateRequest', () => {
       expect(run(['x'.repeat(20)]).ok).toBe(true);
     });
     it('upper-cases the first letter only', () => {
-      const name = (v: string) => { const r = run([v]); return r.ok && r.value.answers.name[0]; };
+      const name = (v: string) => { const r = run([v]); return r.ok && r.value.answers.name?.[0]; };
       expect(name(' banana')).toBe('Banana');
       expect(name('mcKenzie')).toBe('McKenzie');
       expect(name('élise')).toBe('Élise');
